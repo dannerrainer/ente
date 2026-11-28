@@ -6,6 +6,7 @@ import "package:latlong2/latlong.dart";
 import "package:photos/ui/map/image_marker.dart";
 import "package:photos/ui/map/map_button.dart";
 import "package:photos/ui/map/map_marker.dart";
+import "package:photos/ui/map/photo_heatmap_layer.dart";
 import "package:photos/ui/map/tile/layers.dart";
 import "package:url_launcher/url_launcher.dart";
 
@@ -35,6 +36,7 @@ Future<bool> _launchCoordinates(double latitude, double longitude) async {
 
 class MapView extends StatefulWidget {
   final List<ImageMarker> imageMarkers;
+  final List<LatLng>? heatmapPoints;
   final void Function(MapCamera camera) updateViewport;
   final MapController controller;
   final LatLng center;
@@ -59,6 +61,7 @@ class MapView extends StatefulWidget {
     required this.maxZoom,
     required this.initialZoom,
     required this.bottomSheetDraggableAreaHeight,
+    this.heatmapPoints,
     this.mapAttributionOptions = const MapAttributionOptions(),
     this.markerSize = MapView.defaultMarkerSize,
     this.onTap,
@@ -127,7 +130,7 @@ class _MapViewState extends State<MapView> {
           ),
           children: [
             const OSMTileLayer(),
-            MarkerLayer(markers: _markers),
+            _buildPhotoLayer(),
             Padding(
               padding: EdgeInsets.only(
                 bottom: widget.bottomSheetDraggableAreaHeight,
@@ -200,6 +203,16 @@ class _MapViewState extends State<MapView> {
               )
             : const SizedBox.shrink(),
       ],
+    );
+  }
+
+  Widget _buildPhotoLayer() {
+    final heatmapPoints = widget.heatmapPoints;
+    if (heatmapPoints == null) return MarkerLayer(markers: _markers);
+    if (heatmapPoints.isEmpty) return const SizedBox.shrink();
+    return PhotoHeatmapLayer(
+      key: ObjectKey(heatmapPoints),
+      points: heatmapPoints,
     );
   }
 

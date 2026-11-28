@@ -15,7 +15,6 @@ import "package:photos/models/location/location.dart";
 import "package:photos/services/filter/db_filters.dart";
 import "package:photos/src/rust/api/map_cluster_api.dart";
 import "package:photos/theme/ente_theme.dart";
-import "package:photos/ui/map/image_marker.dart";
 import "package:photos/ui/map/map_button.dart";
 import "package:photos/ui/map/map_pull_up_gallery.dart";
 import "package:photos/ui/map/map_view.dart";
@@ -40,7 +39,7 @@ class MapScreen extends StatefulWidget {
 }
 
 class _MapScreenState extends State<MapScreen> {
-  List<ImageMarker> imageMarkers = [];
+  List<LatLng> heatmapPoints = const [];
   List<EnteFile> allImages = [];
   StreamController<List<EnteFile>> visibleImages =
       StreamController<List<EnteFile>>.broadcast();
@@ -109,12 +108,15 @@ class _MapScreenState extends State<MapScreen> {
       }
       setState(() {
         hasLocationData = false;
-        imageMarkers = [];
+        heatmapPoints = const [];
         isLoading = false;
       });
       return;
     }
 
+    heatmapPoints = mapPoints
+        .map((point) => LatLng(point.latitude, point.longitude))
+        .toList(growable: false);
     center =
         widget.center ??
         LatLng(
@@ -202,27 +204,11 @@ class _MapScreenState extends State<MapScreen> {
       }
     }
 
-    setState(() {
-      imageMarkers = result.markerGroups
-          .map(
-            (group) => ImageMarker(
-              imageFile: allImages[group.imageIndex],
-              latitude: group.latitude,
-              longitude: group.longitude,
-              imageCount: group.imageCount,
-              clusterBounds: group.imageCount > 1
-                  ? LatLngBounds.unsafe(
-                      north: group.north,
-                      south: group.south,
-                      east: group.east,
-                      west: group.west,
-                    )
-                  : null,
-            ),
-          )
-          .toList(growable: false);
-      isLoading = false;
-    });
+    if (isLoading) {
+      setState(() {
+        isLoading = false;
+      });
+    }
   }
 
   bool _sameIndexes(List<int> current, List<int>? previous) {
@@ -405,7 +391,8 @@ class _MapScreenState extends State<MapScreen> {
                           )
                         : MapView(
                             controller: mapController,
-                            imageMarkers: imageMarkers,
+                            imageMarkers: const [],
+                            heatmapPoints: heatmapPoints,
                             updateViewport: _updateViewport,
                             center: initialCenter,
                             initialZoom: widget.initialZoom,
