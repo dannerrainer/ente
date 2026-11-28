@@ -5,6 +5,7 @@ import "package:figma_squircle/figma_squircle.dart";
 import 'package:flutter/material.dart';
 import 'package:photos/models/device_collection.dart';
 import "package:photos/service_locator.dart";
+import "package:photos/ui/collections/device/local_favourites_album.dart";
 import "package:photos/ui/components/collection_share_badge.dart";
 import 'package:photos/ui/viewer/file/thumbnail_widget.dart';
 import 'package:photos/ui/viewer/gallery/device/device_folder_page.dart';
@@ -108,6 +109,9 @@ class DeviceFolderRowItem extends StatelessWidget {
         ],
       ),
       onTap: () {
+        if (isLocalFavouritesCollection(deviceCollection)) {
+          return openLocalFavourites(context);
+        }
         routeToPage(
           context,
           DeviceFolderPage(deviceCollection),

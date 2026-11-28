@@ -28,6 +28,7 @@ import "package:photos/service_locator.dart";
 import "package:photos/services/app_lifecycle_service.dart";
 import 'package:photos/services/collections_service.dart';
 import 'package:photos/services/hidden_service.dart';
+import "package:photos/services/local_favourites_service.dart";
 import "package:photos/services/video_preview_service.dart";
 import "package:photos/states/detail_page_state.dart";
 import "package:photos/theme/colors.dart";
@@ -296,7 +297,7 @@ class FileAppBarState extends State<FileAppBar> {
       );
     }
     if (!isFileHidden &&
-        isFileUploaded &&
+        (isFileUploaded || canFavouriteLocally(widget.file)) &&
         !widget.file.isTrash &&
         widget.galleryType != GalleryType.sharedPublicCollection) {
       _actions.add(

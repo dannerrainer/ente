@@ -4,6 +4,7 @@ import 'package:ente_strings/ente_strings.dart';
 import 'package:flutter/material.dart';
 import 'package:photos/models/device_collection.dart';
 import "package:photos/service_locator.dart";
+import "package:photos/ui/collections/device/local_favourites_album.dart";
 import "package:photos/ui/components/collection_share_badge.dart";
 import "package:photos/ui/components/thumbnail_list_item.dart";
 import 'package:photos/ui/viewer/file/thumbnail_widget.dart';
@@ -28,6 +29,9 @@ class DeviceFolderListItem extends StatelessWidget {
       backgroundColor: thumbnailListItemBackgroundColor(context),
       onLongPress: onLongPress == null ? null : () => onLongPress!(context),
       onTap: () {
+        if (isLocalFavouritesCollection(deviceCollection)) {
+          return openLocalFavourites(context);
+        }
         routeToPage(
           context,
           DeviceFolderPage(deviceCollection),
