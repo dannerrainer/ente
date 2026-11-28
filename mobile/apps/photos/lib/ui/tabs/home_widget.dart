@@ -64,6 +64,7 @@ import "package:photos/ui/extents_page_view.dart";
 import "package:photos/ui/home/christmas/christmas_pull_animation.dart";
 import "package:photos/ui/home/christmas/christmas_utils.dart";
 import "package:photos/ui/home/christmas/snow_fall_overlay.dart";
+import "package:photos/ui/home/dcim_gallery_widget.dart";
 import "package:photos/ui/home/gallery_download_banner.dart";
 import "package:photos/ui/home/grant_permissions_widget.dart";
 import "package:photos/ui/home/header_widget.dart";
@@ -107,8 +108,10 @@ class _HomeWidgetState extends State<HomeWidget> {
   final _hasSelectedFilesNotifier = ValueNotifier<bool>(false);
 
   final PageController _pageController = PageController();
-  int _selectedTabIndex = 0;
-  final ValueNotifier<int> _selectedTabIndexNotifier = ValueNotifier<int>(0);
+  int _selectedTabIndex = defaultTabIndex;
+  final ValueNotifier<int> _selectedTabIndexNotifier = ValueNotifier<int>(
+    defaultTabIndex,
+  );
   final ValueNotifier<double> _christmasPullOffsetNotifier =
       ValueNotifier<double>(0);
   final ValueNotifier<bool> _christmasPullReleasedNotifier =
@@ -239,10 +242,10 @@ class _HomeWidgetState extends State<HomeWidget> {
       await _autoLogoutAlert();
     });
     _loggedOutEvent = Bus.instance.on<UserLoggedOutEvent>().listen((event) {
-      _logger.info('logged out, selectTab index to 0');
+      _logger.info('logged out, selectTab index to $defaultTabIndex');
       _scaffoldKey.currentState?.closeDrawer();
-      _selectedTabIndex = 0;
-      _selectedTabIndexNotifier.value = 0;
+      _selectedTabIndex = defaultTabIndex;
+      _selectedTabIndexNotifier.value = defaultTabIndex;
       isOnSearchTabNotifier.value = false;
       _startWithoutAccount = false;
       if (mounted) {
@@ -262,7 +265,7 @@ class _HomeWidgetState extends State<HomeWidget> {
           if (mounted) {
             final selectedTabIndex = _tabIndices.contains(_selectedTabIndex)
                 ? _selectedTabIndex
-                : 0;
+                : defaultTabIndex;
             setState(() {});
             SchedulerBinding.instance.addPostFrameCallback((_) {
               if (!mounted) return;
@@ -886,7 +889,7 @@ class _HomeWidgetState extends State<HomeWidget> {
             });
             return;
           }
-          if (_selectedTabIndex == 0) {
+          if (_selectedTabIndex == defaultTabIndex) {
             if (_selectedFiles.files.isNotEmpty) {
               _selectedFiles.clearAll();
               return;
@@ -920,7 +923,7 @@ class _HomeWidgetState extends State<HomeWidget> {
             }
           }
           Bus.instance.fire(
-            TabChangedEvent(0, TabChangedEventSource.backButton),
+            TabChangedEvent(defaultTabIndex, TabChangedEventSource.backButton),
           );
         },
         child: Scaffold(
@@ -1123,7 +1126,13 @@ class _HomeWidgetState extends State<HomeWidget> {
                           ? const NeverScrollableScrollPhysics()
                           : const NoLeftBounceScrollPhysics(),
                       children: [
-                        _buildTab(0, selectedTabIndex, child!),
+                        if (showDcimTab)
+                          _buildTab(
+                            dcimTabIndex,
+                            selectedTabIndex,
+                            DcimGalleryWidget(selectedFiles: _selectedFiles),
+                          ),
+                        _buildTab(homeTabIndex, selectedTabIndex, child!),
                         _buildTab(
                           1,
                           selectedTabIndex,

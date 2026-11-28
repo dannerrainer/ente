@@ -184,6 +184,13 @@ class _HomeNavBar extends StatelessWidget {
       outlineAsset: 'assets/icons/nav_bar/search_outline.svg',
       filledAsset: 'assets/icons/nav_bar/search_filled.svg',
     ),
+    // Index 4 is dcimTabIndex.
+    _HomeNavTab(
+      semanticLabel: 'Camera',
+      semanticIdentifier: 'ente.photos.tab.dcim',
+      outlineAsset: 'assets/icons/nav_bar/camera_outline.svg',
+      filledAsset: 'assets/icons/nav_bar/camera_filled.svg',
+    ),
   ];
 
   final int selectedIndex;

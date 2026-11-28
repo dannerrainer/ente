@@ -1,8 +1,18 @@
+import "dart:io";
+
+const int homeTabIndex = 0;
 const int searchTabIndex = 3;
+const int dcimTabIndex = 4;
+
+// iOS has no DCIM folder.
+bool get showDcimTab => Platform.isAndroid;
+
+int get defaultTabIndex => showDcimTab ? dcimTabIndex : homeTabIndex;
 
 // Tab events keep stable IDs: Search remains 3 when Feed is hidden.
 List<int> homeTabIndices({required bool showFeed}) => [
-  0,
+  if (showDcimTab) dcimTabIndex,
+  homeTabIndex,
   1,
   if (showFeed) 2,
   searchTabIndex,

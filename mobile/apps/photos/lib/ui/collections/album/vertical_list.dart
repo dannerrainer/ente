@@ -12,6 +12,7 @@ import "package:photos/events/create_new_album_event.dart";
 import "package:photos/events/tab_changed_event.dart";
 import 'package:photos/models/collection/collection.dart';
 import 'package:photos/models/collection/collection_items.dart';
+import 'package:photos/models/home_tab.dart';
 import 'package:photos/models/selected_files.dart';
 import 'package:photos/services/collections_service.dart';
 import "package:photos/services/hidden_service.dart";
@@ -321,7 +322,7 @@ class _AlbumVerticalListWidgetState extends State<AlbumVerticalListWidget> {
       Navigator.pop(context);
       showToast(context, context.strings.createAlbumActionHint);
       Bus.instance.fire(
-        TabChangedEvent(0, TabChangedEventSource.collectionsPage),
+        TabChangedEvent(homeTabIndex, TabChangedEventSource.collectionsPage),
       );
     }
   }
