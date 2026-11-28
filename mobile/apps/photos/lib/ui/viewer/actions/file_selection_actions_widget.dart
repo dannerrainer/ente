@@ -64,6 +64,7 @@ class FileSelectionActionsWidget extends StatefulWidget {
   final String? clusterID;
   final Widget selectionControls;
   final Color? backgroundColor;
+  final List<SelectionSheetAction> extraActions;
 
   const FileSelectionActionsWidget(
     this.type,
@@ -75,6 +76,7 @@ class FileSelectionActionsWidget extends StatefulWidget {
     this.person,
     this.clusterID,
     this.deviceCollection,
+    this.extraActions = const [],
   });
 
   @override
@@ -276,6 +278,8 @@ class _FileSelectionActionsWidgetState
           );
         }
       }
+
+      items.addAll(widget.extraActions);
 
       if (widget.type.showAddtoHiddenAlbum()) {
         items.add(

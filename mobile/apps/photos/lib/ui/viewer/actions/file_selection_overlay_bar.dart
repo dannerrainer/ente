@@ -14,6 +14,7 @@ import "package:photos/models/search/hierarchical/hierarchical_search_filter.dar
 import "package:photos/models/search/hierarchical/only_them_filter.dart";
 import 'package:photos/models/selected_files.dart';
 import "package:photos/ui/components/bottom_action_bar/action_bar_widget.dart";
+import "package:photos/ui/components/bottom_action_bar/selection_action_sheet.dart";
 import "package:photos/ui/viewer/actions/file_selection_actions_widget.dart";
 import "package:photos/ui/viewer/actions/large_selection_confirmation.dart";
 import "package:photos/ui/viewer/actions/select_all_status_icon.dart";
@@ -30,6 +31,7 @@ class FileSelectionOverlayBar extends StatefulWidget {
   final Color? backgroundColor;
   final PersonEntity? person;
   final String? clusterID;
+  final List<SelectionSheetAction> extraActions;
 
   const FileSelectionOverlayBar(
     this.galleryType,
@@ -38,6 +40,7 @@ class FileSelectionOverlayBar extends StatefulWidget {
     this.backgroundColor,
     this.person,
     this.clusterID,
+    this.extraActions = const [],
     super.key,
   });
 
@@ -161,6 +164,7 @@ class _FileSelectionOverlayBarState extends State<FileSelectionOverlayBar>
                 collection: widget.collection,
                 person: widget.person,
                 clusterID: widget.clusterID,
+                extraActions: widget.extraActions,
                 selectionControls: SafeArea(
                   top: false,
                   bottom: false,

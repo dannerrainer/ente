@@ -16,6 +16,7 @@ import 'package:photos/events/local_photos_updated_event.dart';
 import 'package:photos/models/device_collection.dart';
 import "package:photos/service_locator.dart";
 import "package:photos/settings/local_settings.dart";
+import "package:photos/ui/collections/device/dcim_device_folders_sliver.dart";
 import "package:photos/ui/collections/device/device_folder_list_item.dart";
 import "package:photos/ui/collections/device/device_folder_row_item.dart";
 import 'package:photos/ui/components/searchable_appbar.dart';
@@ -85,6 +86,9 @@ class DeviceFolderVerticalGridSliver extends StatefulWidget {
   final Widget? sectionHeader;
   final Widget? emptyStateSliver;
 
+  /// Splits the folders into DCIM albums, other folders and hidden folders.
+  final bool showDcimSections;
+
   const DeviceFolderVerticalGridSliver({
     required this.searchQuery,
     this.albumViewType = AlbumViewType.grid,
@@ -95,6 +99,7 @@ class DeviceFolderVerticalGridSliver extends StatefulWidget {
     this.bottomPadding = 200,
     this.sectionHeader,
     this.emptyStateSliver,
+    this.showDcimSections = false,
     super.key,
   });
 
@@ -219,6 +224,14 @@ class _DeviceFolderVerticalGridViewBodyState
                 : const SliverToBoxAdapter(child: SizedBox.shrink());
           }
 
+          if (widget.showDcimSections) {
+            return DcimDeviceFoldersSliver(
+              deviceCollections: deviceCollections,
+              albumViewType: widget.albumViewType,
+              searchQuery: widget.searchQuery,
+              bottomPadding: widget.bottomPadding,
+            );
+          }
           final contentSliver = widget.albumViewType == AlbumViewType.grid
               ? _buildGridView(context, deviceCollections)
               : _buildListView(deviceCollections);

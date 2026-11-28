@@ -953,7 +953,19 @@ class MemoriesCacheService {
     await localSettings.markInitialMemoriesNotificationScheduled();
   }
 
-  Future<void> updateCache({bool forced = false, MlRunControl? control}) async {
+  /// Computes memories again without the trips of the old cache, for when
+  /// the set of photos for memories changes.
+  Future<void> recomputeMemories() async {
+    _cachedMemories = null;
+    await updateCache(forced: true, keepOldTrips: false);
+    Bus.instance.fire(MemoriesChangedEvent());
+  }
+
+  Future<void> updateCache({
+    bool forced = false,
+    MlRunControl? control,
+    bool keepOldTrips = true,
+  }) async {
     if (isIOSBackgroundRefresh) return;
     if (!showAnyMemories) {
       return;
@@ -988,7 +1000,10 @@ class MemoriesCacheService {
         w?.start();
         final oldCache = await _readCacheFromDisk();
         w?.log("gotten old cache");
-        final MemoriesCache newCache = _processOldCache(oldCache);
+        final MemoriesCache newCache = _processOldCache(
+          oldCache,
+          keepOldTrips: keepOldTrips,
+        );
         w?.log("processed old cache");
         await _backfillInitialMemoriesNotification(newCache);
         final now = DateTime.now();
@@ -1295,7 +1310,10 @@ class MemoriesCacheService {
     });
   }
 
-  MemoriesCache _processOldCache(MemoriesCache? oldCache) {
+  MemoriesCache _processOldCache(
+    MemoriesCache? oldCache, {
+    bool keepOldTrips = true,
+  }) {
     final List<PeopleShownLog> peopleShownLogs = [];
     final List<ClipShownLog> clipShownLogs = [];
     final List<TripsShownLog> tripsShownLogs = [];
@@ -1336,12 +1354,14 @@ class MemoriesCacheService {
           specialShownLogs.add(specialLog);
         }
       }
-      toShowMemories.addAll(
-        _activeTripEntriesForTime(
-          oldCache.toShowMemories,
-          timestamp: nowMicros,
-        ),
-      );
+      if (keepOldTrips) {
+        toShowMemories.addAll(
+          _activeTripEntriesForTime(
+            oldCache.toShowMemories,
+            timestamp: nowMicros,
+          ),
+        );
+      }
       for (final oldMemory in oldCache.toShowMemories) {
         if (SpecialShownLog.ofStarted(oldMemory, now: nowMicros)
             case final specialLog?) {

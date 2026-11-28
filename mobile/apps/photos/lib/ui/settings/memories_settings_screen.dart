@@ -1,4 +1,5 @@
 import "dart:async";
+import "dart:io";
 
 import "package:ente_components/ente_components.dart";
 import "package:ente_strings/ente_strings.dart";
@@ -7,6 +8,7 @@ import "package:photos/core/event_bus.dart";
 import "package:photos/events/memories_changed_event.dart";
 import "package:photos/service_locator.dart";
 import "package:photos/services/memory_home_widget_service.dart";
+import "package:photos/settings/dcim_settings.dart";
 
 class MemoriesSettingsScreen extends StatefulWidget {
   const MemoriesSettingsScreen({super.key});
@@ -46,6 +48,21 @@ class _MemoriesSettingsScreenState extends State<MemoriesSettingsScreen> {
               value: () => localSettings.isSmartMemoriesEnabled,
               onChanged: () async {
                 unawaited(_toggleUpdateMemories());
+              },
+            ),
+          ),
+        ],
+        if (Platform.isAndroid) ...[
+          const SizedBox(height: 8),
+          MenuComponent(
+            title: "Only photos from DCIM",
+            trailing: ToggleSwitchComponent.async(
+              value: () => dcimSettings.memoriesOnlyFromDcim,
+              onChanged: () async {
+                await dcimSettings.setMemoriesOnlyFromDcim(
+                  !dcimSettings.memoriesOnlyFromDcim,
+                );
+                unawaited(memoriesCacheService.recomputeMemories());
               },
             ),
           ),
