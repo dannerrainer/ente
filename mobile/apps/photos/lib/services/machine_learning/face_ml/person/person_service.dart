@@ -10,6 +10,7 @@ import "package:logging/logging.dart";
 import "package:photos/core/configuration.dart";
 import "package:photos/core/event_bus.dart";
 import "package:photos/db/ml/base.dart";
+import "package:photos/events/app_mode_changed_event.dart";
 import "package:photos/events/diff_sync_complete_event.dart";
 import "package:photos/events/people_changed_event.dart";
 import "package:photos/gateways/entity/models/type.dart";
@@ -20,6 +21,7 @@ import 'package:photos/models/ml/face/face_with_embedding.dart';
 import "package:photos/models/ml/face/person.dart";
 import "package:photos/service_locator.dart";
 import "package:photos/services/entity_service.dart";
+import "package:photos/services/machine_learning/face_ml/person/local_gallery_person_mode.dart";
 import "package:photos/services/machine_learning/ml_result.dart";
 import "package:photos/services/photos_contacts_service.dart";
 import "package:photos/settings/local_settings.dart";
@@ -43,8 +45,13 @@ class PersonService {
   static const Object _attributeNotProvided = Object();
   static const String _appliedCGroupSyncTimeKeyPrefix =
       "person_feedback_applied_cgroup_sync_time";
-  final EntityService entityService;
-  final IMLDataDB<int> faceMLDataDB;
+  final EntityService _accountEntityService;
+  final IMLDataDB<int> _accountFaceMLDataDB;
+  final bool Function() _isLocalGalleryMode;
+  EntityService get entityService =>
+      _isLocalGalleryMode() ? personEntityService : _accountEntityService;
+  IMLDataDB<int> get faceMLDataDB =>
+      _isLocalGalleryMode() ? personMLDataDB : _accountFaceMLDataDB;
   final SharedPreferences prefs;
   final PhotosContactsService _contactsService;
   final Future<Uint8List?> Function(PersonEntity) _contactPhotoBuilder;
@@ -55,13 +62,17 @@ class PersonService {
       <int, Future<contacts.ContactRecord?>>{};
 
   PersonService(
-    this.entityService,
-    this.faceMLDataDB,
+    EntityService entityService,
+    IMLDataDB<int> faceMLDataDB,
     this.prefs, {
     PhotosContactsService? contactsService,
     Future<Uint8List?> Function(PersonEntity)? contactPhotoBuilder,
     int? Function()? currentUserIDProvider,
-  }) : _contactsService = contactsService ?? PhotosContactsService.instance,
+    bool Function()? isLocalGalleryModeProvider,
+  }) : _accountEntityService = entityService,
+       _accountFaceMLDataDB = faceMLDataDB,
+       _isLocalGalleryMode = isLocalGalleryModeProvider ?? (() => false),
+       _contactsService = contactsService ?? PhotosContactsService.instance,
        _contactPhotoBuilder =
            contactPhotoBuilder ?? buildContactPhotoAttachmentBytesFromPerson,
        _currentUserIDProvider =
@@ -99,8 +110,16 @@ class PersonService {
     SharedPreferences prefs,
   ) {
     final bool isFirstInit = _instance == null;
-    _instance = PersonService(entityService, faceMLDataDB, prefs);
+    _instance = PersonService(
+      entityService,
+      faceMLDataDB,
+      prefs,
+      isLocalGalleryModeProvider: () => isLocalGalleryMode,
+    );
     if (isFirstInit) {
+      Bus.instance.on<AppModeChangedEvent>().listen((_) {
+        unawaited(instance.refreshPersonCache(notifyListeners: true));
+      });
       Bus.instance.on<DiffSyncCompleteEvent>().listen((event) {
         unawaited(instance.sync());
       });
@@ -315,11 +334,6 @@ class PersonService {
   }
 
   Future<void> _syncOnce() async {
-    if (isLocalGalleryMode) {
-      logger.finest("Skipping person feedback sync in local gallery mode");
-      return;
-    }
-
     if (_shouldReconcilePeople) {
       _shouldReconcilePeople = false;
       try {
@@ -806,8 +820,12 @@ class PersonService {
     PersonEntity p,
     EnteFile file,
   ) async {
+    final fileID = await mlFileIdForMode(file);
+    if (fileID == null) {
+      throw Exception("File ${file.tag} has no ML file ID");
+    }
     final FaceWithoutEmbedding? face = await getCoverFace(
-      fileID: file.uploadedFileID!,
+      fileID: fileID,
       personID: p.remoteID,
     );
     if (face == null) {

@@ -6,6 +6,9 @@ abstract class FaceDistances {
   static FaceDistances get instance => MLDataDB.isRustBackend
       ? StoreFaceDistances.instance
       : DartFaceDistances.instance;
+  static FaceDistances get localGalleryInstance => MLDataDB.isRustBackend
+      ? StoreFaceDistances.localGalleryInstance
+      : DartFaceDistances.localGalleryInstance;
 
   Future<List<(String, double)>> suggestByMedian(
     Set<String> personClusters,

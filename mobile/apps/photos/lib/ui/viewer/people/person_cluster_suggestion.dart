@@ -8,11 +8,12 @@ import "package:flutter/foundation.dart" show kDebugMode;
 import "package:flutter/material.dart";
 import "package:logging/logging.dart";
 import "package:photos/core/event_bus.dart";
-import "package:photos/db/ml/db.dart";
+import "package:photos/db/ml/base.dart";
 import "package:photos/events/people_changed_event.dart";
 import "package:photos/models/file/file.dart";
 import "package:photos/models/ml/face/person.dart";
 import 'package:photos/services/machine_learning/face_ml/feedback/cluster_feedback.dart';
+import "package:photos/services/machine_learning/face_ml/person/local_gallery_person_mode.dart";
 import "package:photos/services/machine_learning/face_ml/person/person_service.dart";
 import "package:photos/services/machine_learning/ml_result.dart";
 import "package:photos/theme/ente_theme.dart";
@@ -47,7 +48,7 @@ class _PersonClustersState extends State<PersonReviewClusterSuggestion> {
   List<SuggestionUserFeedback> pastUserFeedback = [];
   List<ClusterSuggestion> allSuggestions = [];
   late final Logger _logger = Logger('_PersonClustersState');
-  late final mlDataDB = MLDataDB.instance;
+  IMLDataDB<int> get mlDataDB => personMLDataDB;
 
   late Future<List<ClusterSuggestion>> futureClusterSuggestions;
   StreamSubscription<PeopleChangedEvent>? _peopleChangedEvent;
@@ -124,7 +125,7 @@ class _PersonClustersState extends State<PersonReviewClusterSuggestion> {
             _peopleChangedEvent?.cancel();
             _peopleChangedEvent = Bus.instance.on<PeopleChangedEvent>().listen((
               event,
-            ) {
+            ) async {
               if (event.source == clusterID.toString()) {
                 if (event.type == PeopleEventType.removedFilesFromCluster) {
                   for (var updatedFile in event.relevantFiles!) {
@@ -133,10 +134,14 @@ class _PersonClustersState extends State<PersonReviewClusterSuggestion> {
                   setState(() {});
                 }
                 if (event.type == PeopleEventType.removedFaceFromCluster) {
-                  for (final String removedFaceID in event.relevantFaceIDs!) {
-                    final int fileID = getFileIdFromFaceId<int>(removedFaceID);
-                    files.removeWhere((file) => file.uploadedFileID == fileID);
-                  }
+                  final removedFileIDs = event.relevantFaceIDs!
+                      .map(getFileIdFromFaceId<int>)
+                      .toSet();
+                  final fileIDs = await mlFileIdsForFiles(files);
+                  files.removeWhere(
+                    (file) => removedFileIDs.contains(fileIDs[file]),
+                  );
+                  if (!mounted) return;
                   setState(() {});
                 }
               }
@@ -477,8 +482,7 @@ class _PersonClustersState extends State<PersonReviewClusterSuggestion> {
                 child: FileFaceWidget(
                   files[start + index],
                   clusterID: cluserId,
-                  faceCrop:
-                      faceThumbnails[files[start + index].uploadedFileID!],
+                  faceCrop: faceThumbnails[faceCropKey(files[start + index])],
                 ),
               ),
               if (start + index == 5 && files.length > 6)
@@ -515,7 +519,7 @@ class _PersonClustersState extends State<PersonReviewClusterSuggestion> {
     final faceCropsList = await Future.wait(futures);
     final faceCrops = <int, Uint8List?>{};
     for (var i = 0; i < faceCropsList.length; i++) {
-      faceCrops[files[i].uploadedFileID!] = faceCropsList[i];
+      faceCrops[faceCropKey(files[i])] = faceCropsList[i];
     }
     return faceCrops;
   }

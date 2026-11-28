@@ -271,6 +271,7 @@ class _HomeWidgetState extends State<HomeWidget> {
     _appModeChangedEventSubscription = Bus.instance
         .on<AppModeChangedEvent>()
         .listen((event) async {
+          _personSyncTriggered = false;
           if (mounted) {
             final selectedTabIndex = _tabIndices.contains(_selectedTabIndex)
                 ? _selectedTabIndex
@@ -1450,16 +1451,15 @@ class _HomeWidgetState extends State<HomeWidget> {
     if (_personSyncTriggered) {
       return;
     }
-    if (isLocalGalleryMode) {
-      return;
-    }
     _personSyncTriggered = true;
     unawaited(_syncPersons());
   }
 
   Future<void> _syncPersons() async {
     try {
-      await entityService.syncEntities();
+      if (!isLocalGalleryMode) {
+        await entityService.syncEntities();
+      }
       await PersonService.instance.sync();
       await PersonService.instance.refreshPersonCache();
     } catch (e, s) {

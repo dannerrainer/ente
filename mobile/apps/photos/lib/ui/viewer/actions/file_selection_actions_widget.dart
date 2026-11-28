@@ -433,12 +433,17 @@ class _FileSelectionActionsWidgetState
             onTap: _onNotpersonClicked,
           ),
         );
-        if (ownedFilesCount == 1) {
+        if ((isLocalGalleryMode
+                ? widget.selectedFiles.files.length
+                : ownedFilesCount) ==
+            1) {
           items.add(
             SelectionSheetAction(
               hugeIcon: HugeIcons.strokeRoundedImage01,
               labelText: context.strings.useAsCover,
-              onTap: anyUploadedFiles ? _setPersonCover : null,
+              onTap: anyUploadedFiles || isLocalGalleryMode
+                  ? _setPersonCover
+                  : null,
             ),
           );
         }

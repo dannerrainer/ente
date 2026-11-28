@@ -20,6 +20,7 @@ import "package:photos/service_locator.dart"
     show flagService, isLocalGalleryMode;
 import "package:photos/services/machine_learning/face_ml/face_filtering/face_filtering_constants.dart";
 import "package:photos/services/machine_learning/face_ml/feedback/cluster_feedback.dart";
+import "package:photos/services/machine_learning/face_ml/person/local_gallery_person_mode.dart";
 import "package:photos/services/machine_learning/face_ml/person/person_service.dart"
     show ManualPersonAssignmentResult, PersonService;
 import "package:photos/theme/ente_theme.dart";
@@ -268,10 +269,8 @@ class _FacesItemWidgetState extends State<FacesItemWidget> {
     Map<String, PersonEntity> persons,
     List<_FaceInfo> defaultFaces,
     List<_FaceInfo> remainingFaces,
+    int fileKey,
   ) {
-    final uploadedFileID = widget.file.uploadedFileID;
-    if (uploadedFileID == null) return [];
-
     final existingPersonIDs = <String>{
       ...defaultFaces.map((face) => face.person?.remoteID).whereType<String>(),
       ...remainingFaces
@@ -283,7 +282,7 @@ class _FacesItemWidgetState extends State<FacesItemWidget> {
       if (existingPersonIDs.contains(person.remoteID)) {
         return false;
       }
-      return person.data.manuallyAssigned.contains(uploadedFileID);
+      return person.data.manuallyAssigned.contains(fileKey);
     }).toList();
 
     manualPersons.sort((a, b) => compareNames(a.data.name, b.data.name));
@@ -421,9 +420,6 @@ class _FacesItemWidgetState extends State<FacesItemWidget> {
   }
 
   Widget _editStateButton() {
-    if (isLocalGalleryMode) {
-      return const SizedBox.shrink();
-    }
     final Widget action;
     if (_isEditMode) {
       final hasSelection = _selectedFaceInfos().isNotEmpty;
@@ -528,7 +524,7 @@ class _FacesItemWidgetState extends State<FacesItemWidget> {
     );
     if (!mounted || result?.action != ButtonAction.first) return;
 
-    final mlDataDB = MLDataDB.instance;
+    final mlDataDB = personMLDataDB;
 
     final faceIDToNewClusterID = <String, String>{};
     final clusterIDs = <String>{};
@@ -618,9 +614,7 @@ class _FacesItemWidgetState extends State<FacesItemWidget> {
     }
 
     // Manual assignments can exist even when no faces were detected.
-    final persons = isLocalGallery
-        ? <String, PersonEntity>{}
-        : await PersonService.instance.getPersonsMap();
+    final persons = await PersonService.instance.getPersonsMap();
 
     final mlDataDB = isLocalGallery
         ? MLDataDB.localGalleryInstance
@@ -628,9 +622,7 @@ class _FacesItemWidgetState extends State<FacesItemWidget> {
     final faces = await mlDataDB.getFacesForGivenFileID(fileKey);
 
     if (faces == null) {
-      final manualPersons = isLocalGallery
-          ? const <PersonEntity>[]
-          : _getManualPersonsForFile(persons, [], []);
+      final manualPersons = _getManualPersonsForFile(persons, [], [], fileKey);
       return _FaceDataResult(
         defaultFaces: [],
         remainingFaces: [],
@@ -644,9 +636,7 @@ class _FacesItemWidgetState extends State<FacesItemWidget> {
     final faceIdsToClusterIds = await mlDataDB.getFaceIdsToClusterIds(
       faces.map((face) => face.faceID).toList(),
     );
-    final clusterIDToPerson = isLocalGallery
-        ? <String, String>{}
-        : await mlDataDB.getClusterIDToPersonID();
+    final clusterIDToPerson = await mlDataDB.getClusterIDToPersonID();
     final defaultFaces = <FaceWithoutEmbedding>[];
     final remainingFaces = <FaceWithoutEmbedding>[];
 
@@ -668,9 +658,7 @@ class _FacesItemWidgetState extends State<FacesItemWidget> {
       }
     }
     if (defaultFaces.isEmpty && remainingFaces.isEmpty) {
-      final manualPersons = isLocalGallery
-          ? const <PersonEntity>[]
-          : _getManualPersonsForFile(persons, [], []);
+      final manualPersons = _getManualPersonsForFile(persons, [], [], fileKey);
       return _FaceDataResult(
         defaultFaces: [],
         remainingFaces: [],
@@ -687,9 +675,7 @@ class _FacesItemWidgetState extends State<FacesItemWidget> {
     );
 
     if (faceCrops == null) {
-      final manualPersons = isLocalGallery
-          ? const <PersonEntity>[]
-          : _getManualPersonsForFile(persons, [], []);
+      final manualPersons = _getManualPersonsForFile(persons, [], [], fileKey);
       return _FaceDataResult(
         defaultFaces: [],
         remainingFaces: [],
@@ -701,7 +687,12 @@ class _FacesItemWidgetState extends State<FacesItemWidget> {
     }
     for (final face in defaultFaces) {
       if (faceCrops[face.faceID] == null) {
-        final manualPersons = _getManualPersonsForFile(persons, [], []);
+        final manualPersons = _getManualPersonsForFile(
+          persons,
+          [],
+          [],
+          fileKey,
+        );
         return _FaceDataResult(
           defaultFaces: [],
           remainingFaces: [],
@@ -734,6 +725,7 @@ class _FacesItemWidgetState extends State<FacesItemWidget> {
         persons,
         defaultFacesInfo,
         remainingFacesInfo,
+        fileKey,
       ),
     );
   }

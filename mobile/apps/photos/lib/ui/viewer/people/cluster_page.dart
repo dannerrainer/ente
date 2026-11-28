@@ -3,7 +3,6 @@ import "dart:async";
 import "package:ente_pure_utils/ente_pure_utils.dart";
 import "package:ente_strings/ente_strings.dart";
 import "package:flutter/material.dart";
-import "package:photos/core/configuration.dart";
 import "package:photos/core/event_bus.dart";
 import "package:photos/events/app_mode_changed_event.dart";
 import "package:photos/events/files_updated_event.dart";
@@ -14,11 +13,10 @@ import "package:photos/models/file_load_result.dart";
 import "package:photos/models/gallery_type.dart";
 import "package:photos/models/ml/face/person.dart";
 import "package:photos/models/selected_files.dart";
-import "package:photos/service_locator.dart" show isLocalGalleryMode;
 import "package:photos/services/machine_learning/face_ml/feedback/cluster_feedback.dart";
+import "package:photos/services/machine_learning/face_ml/person/local_gallery_person_mode.dart";
 import "package:photos/services/machine_learning/ml_result.dart";
 import "package:photos/services/memory_lane/memory_lane_service.dart";
-import "package:photos/ui/components/banners/name_face_banner.dart";
 import "package:photos/ui/notification/toast.dart";
 import "package:photos/ui/viewer/actions/file_selection_overlay_bar.dart";
 import "package:photos/ui/viewer/gallery/gallery.dart";
@@ -72,8 +70,6 @@ class _ClusterPageState extends State<ClusterPage> {
   late final StreamSubscription<AppModeChangedEvent> _appModeChangedEvent;
   late final ValueNotifier<Set<String>> _timelineNotifier;
   late final VoidCallback _timelineListener;
-  bool get _localGalleryUiMode =>
-      isLocalGalleryMode && !Configuration.instance.hasConfiguredAccount();
 
   @override
   void initState() {
@@ -94,7 +90,9 @@ class _ClusterPageState extends State<ClusterPage> {
         setState(() {});
       }
     });
-    _peopleChangedEvent = Bus.instance.on<PeopleChangedEvent>().listen((event) {
+    _peopleChangedEvent = Bus.instance.on<PeopleChangedEvent>().listen((
+      event,
+    ) async {
       if (event.source == widget.clusterID.toString()) {
         if (event.type == PeopleEventType.removedFilesFromCluster) {
           for (var updatedFile in event.relevantFiles!) {
@@ -104,10 +102,12 @@ class _ClusterPageState extends State<ClusterPage> {
           setState(() {});
         }
         if (event.type == PeopleEventType.removedFaceFromCluster) {
-          for (final String removedFaceID in event.relevantFaceIDs!) {
-            final int fileID = getFileIdFromFaceId<int>(removedFaceID);
-            files.removeWhere((file) => file.uploadedFileID == fileID);
-          }
+          final removedFileIDs = event.relevantFaceIDs!
+              .map(getFileIdFromFaceId<int>)
+              .toSet();
+          final fileIDs = await mlFileIdsForFiles(files);
+          files.removeWhere((file) => removedFileIDs.contains(fileIDs[file]));
+          if (!mounted) return;
           widget.onFilesChanged?.call();
           setState(() {});
         }
@@ -146,9 +146,6 @@ class _ClusterPageState extends State<ClusterPage> {
   }
 
   Future<void> _handleSavePerson() async {
-    if (_localGalleryUiMode) {
-      return;
-    }
     if (widget.personID == null) {
       final result = await showAssignPersonAction(
         context,
@@ -231,16 +228,13 @@ class _ClusterPageState extends State<ClusterPage> {
       selectedFiles: _selectedFiles,
       enableFileGrouping: widget.enableGrouping,
       initialFiles: files,
-      header:
-          (_localGalleryUiMode || widget.showNamingBanner) && files.isNotEmpty
-          ? _localGalleryUiMode
-                ? const NameFaceBanner()
-                : SavePersonBanner(
-                    faceWidget: PersonFaceWidget(clusterID: widget.clusterID),
-                    text: context.strings.savePerson,
-                    subText: context.strings.findThemQuickly,
-                    onTap: _handleSavePerson,
-                  )
+      header: widget.showNamingBanner && files.isNotEmpty
+          ? SavePersonBanner(
+              faceWidget: PersonFaceWidget(clusterID: widget.clusterID),
+              text: context.strings.savePerson,
+              subText: context.strings.findThemQuickly,
+              onTap: _handleSavePerson,
+            )
           : null,
     );
     return GalleryBoundariesProvider(

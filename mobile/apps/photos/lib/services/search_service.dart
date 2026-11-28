@@ -14,8 +14,7 @@ import 'package:photos/data/months.dart';
 import 'package:photos/data/years.dart';
 import 'package:photos/db/device_files_db.dart';
 import 'package:photos/db/files_db.dart';
-import "package:photos/db/ml/db.dart";
-import "package:photos/db/offline_files_db.dart";
+import "package:photos/db/ml/base.dart";
 import 'package:photos/events/local_photos_updated_event.dart';
 import "package:photos/extensions/user_extension.dart";
 import "package:photos/models/api/collection/user.dart";
@@ -53,6 +52,7 @@ import "package:photos/services/contacts/direct_contact_users.dart";
 import "package:photos/services/date_parse_service.dart";
 import "package:photos/services/filter/db_filters.dart";
 import "package:photos/services/location_service.dart";
+import "package:photos/services/machine_learning/face_ml/person/local_gallery_person_mode.dart";
 import "package:photos/services/machine_learning/face_ml/person/person_service.dart";
 import 'package:photos/services/machine_learning/semantic_search/semantic_search_service.dart';
 import "package:photos/services/memories_cache_service.dart";
@@ -77,7 +77,7 @@ class SearchService {
   final _logger = Logger((SearchService).toString());
   final _collectionService = CollectionsService.instance;
   static const _maximumResultsLimit = 20;
-  late final mlDataDB = MLDataDB.instance;
+  IMLDataDB<int> get mlDataDB => personMLDataDB;
   StreamSubscription<LocalPhotosUpdatedEvent>? _localPhotosUpdatedSubscription;
 
   SearchService._privateConstructor();
@@ -339,6 +339,10 @@ class SearchService {
   }
 
   Future<Map<int, EnteFile>> _getFilesByUploadedID() {
+    if (isLocalGalleryMode) {
+      // Local int IDs appear during indexing, without a local photo change.
+      return filesByMlFileIdForMode();
+    }
     return _cachedFilesByUploadedID ??= getAllFilesForSearch().then((files) {
       final filesByUploadedID = <int, EnteFile>{};
       for (final file in files) {
@@ -1235,12 +1239,12 @@ class SearchService {
         .getFileIdToClusterIDSet(personID);
     _logger.info('faceDbDone getClusterFilesForPersonID $personID');
     final Map<String, List<EnteFile>> clusterIDToFiles = {};
-    final allFiles = await getAllFilesForSearch();
-    for (final f in allFiles) {
-      if (!fileIdToClusterID.containsKey(f.uploadedFileID ?? -1)) {
+    final filesByID = await _getFilesByUploadedID();
+    for (final MapEntry(key: fileID, value: f) in filesByID.entries) {
+      if (!fileIdToClusterID.containsKey(fileID)) {
         continue;
       }
-      final cluserIds = fileIdToClusterID[f.uploadedFileID ?? -1]!;
+      final cluserIds = fileIdToClusterID[fileID]!;
       for (final cluster in cluserIds) {
         if (clusterIDToFiles.containsKey(cluster)) {
           clusterIDToFiles[cluster]!.add(f);
@@ -1309,96 +1313,7 @@ class SearchService {
   }) async {
     try {
       if (isLocalGalleryMode) {
-        final effectiveMinClusterSize = minClusterSize > 1 ? 1 : minClusterSize;
-        if (showIgnoredOnly) {
-          return [];
-        }
-        debugPrint("getting faces (localGallery)");
-        final localGalleryMlDb = MLDataDB.localGalleryInstance;
-        final Map<int, Set<String>> fileIdToClusterID = await localGalleryMlDb
-            .getFileIdToClusterIds();
-        if (fileIdToClusterID.isEmpty) {
-          return [];
-        }
-        final localIntIds = fileIdToClusterID.keys.toSet();
-        final localIdMap = await OfflineFilesDB.instance.getLocalIdsForIntIds(
-          localIntIds,
-        );
-        final allFiles = await getAllFilesForSearch();
-        final localIdToFile = <String, EnteFile>{};
-        for (final file in allFiles) {
-          final localId = file.localID;
-          if (localId != null && localId.isNotEmpty) {
-            localIdToFile[localId] = file;
-          }
-        }
-        final Map<String, List<EnteFile>> clusterIdToFiles = {};
-        for (final entry in fileIdToClusterID.entries) {
-          final localId = localIdMap[entry.key];
-          if (localId == null) continue;
-          final file = localIdToFile[localId];
-          if (file == null) continue;
-          for (final cluster in entry.value) {
-            clusterIdToFiles.putIfAbsent(cluster, () => []).add(file);
-          }
-        }
-        final List<GenericSearchResult> facesResult = [];
-        final sortedClusterIds = clusterIdToFiles.keys.toList()
-          ..sort(
-            (a, b) => clusterIdToFiles[b]!.length.compareTo(
-              clusterIdToFiles[a]!.length,
-            ),
-          );
-        for (final clusterId in sortedClusterIds) {
-          final files = clusterIdToFiles[clusterId]!;
-          if (files.length < effectiveMinClusterSize) continue;
-          facesResult.add(
-            GenericSearchResult(
-              ResultType.faces,
-              "",
-              files,
-              params: {kClusterParamId: clusterId},
-              onResultTap: (ctx) {
-                routeToPage(
-                  ctx,
-                  ClusterPage(
-                    files,
-                    tagPrefix: "${ResultType.faces.toString()}_$clusterId",
-                    coverHeroTag: PersonFaceWidget.coverHeroTag(
-                      tagPrefix: coverHeroTagPrefix,
-                      clusterID: clusterId,
-                    ),
-                    clusterID: clusterId,
-                    showNamingBanner: false,
-                  ),
-                  useFadeTransition: true,
-                );
-              },
-              hierarchicalSearchFilter: FaceFilter(
-                personId: null,
-                clusterId: clusterId,
-                faceName: null,
-                faceFile: files.first,
-                occurrence: kMostRelevantFilter,
-                matchedUploadedIDs: filesToUploadedFileIDs(files),
-              ),
-            ),
-          );
-        }
-        if (facesResult.isEmpty) return [];
-        sortPeopleFaces(
-          facesResult,
-          PeopleSortConfig(
-            sortKey: localSettings.peopleSortKey(),
-            nameSortAscending: localSettings.peopleNameSortAscending,
-            updatedSortAscending: localSettings.peopleUpdatedSortAscending,
-            photosSortAscending: localSettings.peoplePhotosSortAscending,
-          ),
-        );
-        if (limit != null) {
-          return facesResult.sublist(0, min(limit, facesResult.length));
-        }
-        return facesResult;
+        minClusterSize = min(minClusterSize, 1);
       }
       debugPrint("getting faces");
       final Map<int, Set<String>> fileIdToClusterID = await mlDataDB

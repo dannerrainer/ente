@@ -17,7 +17,9 @@ class DartClusterAverages implements ClusterAverages {
 
   final Map<String, Vector> _clusterAvg;
 
-  DartClusterAverages._(this._clusterAvg);
+  final bool _localGallery;
+
+  DartClusterAverages._(this._clusterAvg, this._localGallery);
 
   @override
   late final Set<String> clusterIDs = _clusterAvg.keys.toSet();
@@ -29,8 +31,11 @@ class DartClusterAverages implements ClusterAverages {
     int minClusterSize = 1,
     int maxClusterInCurrentRun = 500,
     int maxEmbeddingToRead = 10000,
+    bool localGallery = false,
   }) async {
-    final mlDataDB = DartMLDataDB.instance;
+    final mlDataDB = localGallery
+        ? DartMLDataDB.localGalleryInstance
+        : DartMLDataDB.instance;
     final w = (kDebugMode ? EnteWatch('_getUpdateClusterAvg') : null)?..start();
     final startTime = DateTime.now();
     _logger.info(
@@ -78,7 +83,7 @@ class DartClusterAverages implements ClusterAverages {
       _logger.info(
         'No clusters to update, getUpdateClusterAvg done in ${DateTime.now().difference(startTime).inMilliseconds} ms',
       );
-      return DartClusterAverages._(clusterAvg);
+      return DartClusterAverages._(clusterAvg, localGallery);
     }
 
     final sortedClusterIDs = allClusterIds.toList();
@@ -155,7 +160,7 @@ class DartClusterAverages implements ClusterAverages {
       'end getUpdateClusterAvg for ${clusterAvg.length} clusters, done in ${DateTime.now().difference(startTime).inMilliseconds} ms',
     );
 
-    return DartClusterAverages._(clusterAvg);
+    return DartClusterAverages._(clusterAvg, localGallery);
   }
 
   @override
@@ -165,15 +170,18 @@ class DartClusterAverages implements ClusterAverages {
     required double maxDistance,
     required int count,
   }) {
-    return UsearchClusterCentroidVectorDB.instance.bulkSearchNearestAllowed(
-      [
-        for (final clusterID in queryClusterIDs)
-          _clusterAvg[clusterID]!.toList(growable: false),
-      ],
-      allowedClusterIDs,
-      maxDistance: maxDistance,
-      count: count,
-    );
+    return (_localGallery
+            ? UsearchClusterCentroidVectorDB.localGalleryInstance
+            : UsearchClusterCentroidVectorDB.instance)
+        .bulkSearchNearestAllowed(
+          [
+            for (final clusterID in queryClusterIDs)
+              _clusterAvg[clusterID]!.toList(growable: false),
+          ],
+          allowedClusterIDs,
+          maxDistance: maxDistance,
+          count: count,
+        );
   }
 
   @override

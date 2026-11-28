@@ -16,7 +16,9 @@ import "package:photos/models/ml/face/face_with_embedding.dart";
 import "package:photos/module/download/file.dart";
 import "package:photos/module/download/thumbnail.dart";
 import "package:photos/service_locator.dart" show isLocalGalleryMode;
+import "package:photos/services/machine_learning/face_ml/person/local_gallery_person_mode.dart";
 import "package:photos/services/machine_learning/face_thumbnail_generator.dart";
+import "package:photos/services/memory_lane/memory_lane_service.dart";
 
 final _logger = Logger("FaceCropUtils");
 
@@ -284,9 +286,11 @@ Future<Uint8List?> precomputeClusterFaceCrop(
   try {
     final w = (kDebugMode ? EnteWatch('precomputeClusterFaceCrop') : null)
       ?..start();
-    final FaceWithoutEmbedding? face = await MLDataDB.instance
+    final recentFileID = await mlFileIdForMode(file);
+    if (recentFileID == null) return null;
+    final FaceWithoutEmbedding? face = await personMLDataDB
         .getCoverFaceForPerson(
-          recentFileID: file.uploadedFileID!,
+          recentFileID: recentFileID,
           clusterID: clusterID,
         );
     w?.log('getCoverFaceForPerson');
@@ -297,8 +301,12 @@ Future<Uint8List?> precomputeClusterFaceCrop(
       return null;
     }
     EnteFile? fileForFaceCrop = file;
-    if (face.fileID != file.uploadedFileID!) {
-      fileForFaceCrop = await FilesDB.instance.getAnyUploadedFile(face.fileID);
+    if (face.fileID != recentFileID) {
+      fileForFaceCrop = isLocalGalleryMode
+          ? (await MemoryLaneService.instance.getTimelineFiles([
+              face.fileID,
+            ]))[face.fileID]
+          : await FilesDB.instance.getAnyUploadedFile(face.fileID);
       w?.log('getAnyUploadedFile');
     }
     if (fileForFaceCrop == null) {

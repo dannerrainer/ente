@@ -16,6 +16,9 @@ class DartFaceDistances implements FaceDistances {
   DartFaceDistances._(this._mlDataDB);
 
   static final instance = DartFaceDistances._(DartMLDataDB.instance);
+  static final localGalleryInstance = DartFaceDistances._(
+    DartMLDataDB.localGalleryInstance,
+  );
 
   @override
   Future<List<(String, double)>> suggestByMedian(
