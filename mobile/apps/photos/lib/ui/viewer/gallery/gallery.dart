@@ -33,6 +33,7 @@ import "package:photos/ui/viewer/gallery/component/sectioned_sliver_list.dart";
 import 'package:photos/ui/viewer/gallery/empty_state.dart';
 import "package:photos/ui/viewer/gallery/gallery_app_bar_config.dart";
 import "package:photos/ui/viewer/gallery/gallery_app_bar_widget.dart";
+import "package:photos/ui/viewer/gallery/gallery_date_jump.dart";
 import "package:photos/ui/viewer/gallery/gallery_grid_zoom.dart";
 import "package:photos/ui/viewer/gallery/scrollbar/custom_scroll_bar.dart";
 import "package:photos/ui/viewer/gallery/state/boundary_reporter_mixin.dart";
@@ -108,6 +109,9 @@ class Gallery extends StatefulWidget {
   final EnteFile? fileToJumpTo;
   final EnteFile? fileToReveal;
 
+  /// Opens at the day of this creation time without animation.
+  final int? dateToJumpTo;
+
   const Gallery({
     required this.asyncLoader,
     required this.tagPrefix,
@@ -143,6 +147,7 @@ class Gallery extends StatefulWidget {
     this.layoutTypeOverride,
     this.fileToJumpTo,
     this.fileToReveal,
+    this.dateToJumpTo,
     this.newLocalFilesResolver,
     super.key,
   });
@@ -583,6 +588,10 @@ class GalleryState extends State<Gallery> with WidgetsBindingObserver {
         ? groups.groupHeaderExtent
         : 0;
   }
+
+  /// Creation time of the topmost visible file, or null at the top.
+  int? topVisibleCreationTime() =>
+      _captureLayoutScrollAnchor()?.file.creationTime;
 
   void revealFile(EnteFile file) {
     if (!mounted || _scrollController.positions.length != 1) return;
@@ -1070,6 +1079,28 @@ class GalleryState extends State<Gallery> with WidgetsBindingObserver {
             );
           }
         }
+      });
+    }
+
+    if (widget.dateToJumpTo != null &&
+        !_completedJumpToDate &&
+        _allFilesLoaded &&
+        groupHeaderExtent != null) {
+      _completedJumpToDate = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final offset = galleryGroups?.offsetOfDayOrOlder(widget.dateToJumpTo!);
+        if (!mounted ||
+            offset == null ||
+            _scrollController.positions.length != 1) {
+          return;
+        }
+        final position = _scrollController.position;
+        _scrollController.jumpTo(
+          _scrollOffsetForSectionOffset(
+            offset,
+            appBarCollapseExtent,
+          ).clamp(position.minScrollExtent, position.maxScrollExtent),
+        );
       });
     }
 

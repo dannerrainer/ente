@@ -10,6 +10,7 @@ import "package:photos/core/constants.dart";
 import "package:photos/models/selected_files.dart";
 import "package:photos/services/dcim_folders_service.dart";
 import "package:photos/services/sync/local_sync_service.dart";
+import "package:photos/ui/collections/device/copy_to_dcim_album.dart";
 import "package:photos/ui/notification/toast.dart";
 import "package:photos/utils/device_info.dart";
 import "package:photos/utils/dialog_util.dart";
@@ -21,10 +22,12 @@ Future<bool> canMoveToDcimAlbum() async =>
     Platform.isAndroid && !await isAndroidSDKVersionLowerThan(android11SDKINT);
 
 /// Lets the user pick a DCIM album, then moves the selected files into it.
+/// With [offerCopy], the user can also copy the files.
 Future<void> showMoveToDcimAlbumSheet(
   BuildContext context,
-  SelectedFiles selectedFiles,
-) async {
+  SelectedFiles selectedFiles, {
+  bool offerCopy = false,
+}) async {
   final albumPaths = await _dcimAlbumRelativePaths();
   if (!context.mounted) return;
   final target = await showBottomSheetComponent<_MoveTarget>(
@@ -43,6 +46,14 @@ Future<void> showMoveToDcimAlbumSheet(
       (path) => dcimAlbumName(path)!.toLowerCase() == name.toLowerCase(),
       orElse: () => "DCIM/$name/",
     );
+  }
+  if (offerCopy) {
+    final choice = await askMoveOrCopy(context);
+    if (choice == null || !context.mounted) return;
+    if (choice == MoveOrCopy.copy) {
+      await copyToDcimAlbum(context, selectedFiles, targetPath);
+      return;
+    }
   }
   await _moveFiles(context, selectedFiles, targetPath);
 }
@@ -63,13 +74,15 @@ Future<List<String>> _dcimAlbumRelativePaths() async {
 String _normalize(String relativePath) =>
     relativePath.split("/").where((s) => s.isNotEmpty).join("/");
 
-Future<void> _moveFiles(
-  BuildContext context,
+bool isSameFolder(String relativePath, String otherRelativePath) =>
+    _normalize(relativePath).toLowerCase() ==
+    _normalize(otherRelativePath).toLowerCase();
+
+/// Device assets of the selected files that are not in [targetPath] yet.
+Future<List<AssetEntity>> assetsOutsideFolder(
   SelectedFiles selectedFiles,
   String targetPath,
 ) async {
-  final albumName = dcimAlbumName(targetPath) ?? targetPath;
-  final normalizedTarget = _normalize(targetPath).toLowerCase();
   final assets = await Future.wait(
     selectedFiles.files
         .map((file) => file.localID)
@@ -77,13 +90,31 @@ Future<void> _moveFiles(
         .toSet()
         .map(AssetEntity.fromId),
   );
-  final assetsToMove = assets.nonNulls
-      .where(
-        (asset) =>
-            _normalize(asset.relativePath ?? "").toLowerCase() !=
-            normalizedTarget,
-      )
+  return assets.nonNulls
+      .where((asset) => !isSameFolder(asset.relativePath ?? "", targetPath))
       .toList();
+}
+
+/// Scans all device folders again, with a progress dialog.
+Future<void> rescanDeviceFolders(BuildContext context) async {
+  final dialog = createProgressDialog(context, context.strings.pleaseWait);
+  await dialog.show();
+  try {
+    await LocalSyncService.instance.syncAll();
+  } catch (e, s) {
+    _logger.severe("Local re-scan failed", e, s);
+  } finally {
+    await dialog.hide();
+  }
+}
+
+Future<void> _moveFiles(
+  BuildContext context,
+  SelectedFiles selectedFiles,
+  String targetPath,
+) async {
+  final albumName = dcimAlbumName(targetPath) ?? targetPath;
+  final assetsToMove = await assetsOutsideFolder(selectedFiles, targetPath);
   if (!context.mounted) return;
   if (assetsToMove.isEmpty) {
     selectedFiles.clearAll();
@@ -108,16 +139,8 @@ Future<void> _moveFiles(
   }
 
   selectedFiles.clearAll();
-  final dialog = createProgressDialog(context, context.strings.pleaseWait);
-  await dialog.show();
-  try {
-    // A full scan also removes the old folder of each moved file.
-    await LocalSyncService.instance.syncAll();
-  } catch (e, s) {
-    _logger.severe("Local re-scan after move failed", e, s);
-  } finally {
-    await dialog.hide();
-  }
+  // A full scan also removes the old folder of each moved file.
+  await rescanDeviceFolders(context);
   if (!context.mounted) return;
   showShortToast(
     context,

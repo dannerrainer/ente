@@ -12,9 +12,9 @@ bool get showDcimTab => Platform.isAndroid;
 int get defaultTabIndex => showDcimTab ? dcimTabIndex : homeTabIndex;
 
 // Tab events keep stable IDs: Search remains 3 when Feed is hidden.
+// With the DCIM tab, the Home tab content is reached from the DCIM title.
 List<int> homeTabIndices({required bool showFeed}) => [
-  if (showDcimTab) dcimTabIndex,
-  homeTabIndex,
+  if (showDcimTab) dcimTabIndex else homeTabIndex,
   albumsTabIndex,
   if (showFeed) feedTabIndex,
   searchTabIndex,
