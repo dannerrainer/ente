@@ -136,6 +136,10 @@ android {
             }
           }
         }
+        // Same key as release, so a profile run installs over the release app and keeps its data.
+        profile {
+            signingConfig signingConfigs.release
+        }
     }
 
     packagingOptions {
