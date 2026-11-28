@@ -19,6 +19,7 @@ class EnteCastPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
     private lateinit var authChannel: MethodChannel
     private lateinit var lock: WifiManager.MulticastLock
     private var holderCount = 0
+    private lateinit var discovery: NsdCastDiscovery
 
     override fun onAttachedToEngine(binding: FlutterPlugin.FlutterPluginBinding) {
         val wifiManager = binding.applicationContext
@@ -30,6 +31,7 @@ class EnteCastPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
         multicastChannel.setMethodCallHandler(this)
         authChannel = MethodChannel(binding.binaryMessenger, AUTH_CHANNEL)
         authChannel.setMethodCallHandler(this)
+        discovery = NsdCastDiscovery(binding.applicationContext, binding.binaryMessenger)
     }
 
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
@@ -66,6 +68,7 @@ class EnteCastPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
     override fun onDetachedFromEngine(binding: FlutterPlugin.FlutterPluginBinding) {
         multicastChannel.setMethodCallHandler(null)
         authChannel.setMethodCallHandler(null)
+        discovery.dispose()
         holderCount = 0
         if (lock.isHeld) {
             lock.release()

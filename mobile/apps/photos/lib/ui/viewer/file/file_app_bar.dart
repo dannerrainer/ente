@@ -37,6 +37,7 @@ import 'package:photos/ui/collections/collection_action_sheet.dart';
 import "package:photos/ui/common/photo_library_add_permission.dart";
 import 'package:photos/ui/notification/toast.dart';
 import 'package:photos/ui/viewer/actions/suggest_delete_sheet.dart';
+import "package:photos/ui/viewer/file/cast_button.dart";
 import "package:photos/ui/viewer/file/detail_page.dart";
 import "package:photos/ui/viewer/file/file_date_title.dart";
 import "package:photos/ui/viewer/file/video_control/video_speed_bottom_sheet.dart";
@@ -295,6 +296,9 @@ class FileAppBarState extends State<FileAppBar> {
           },
         ),
       );
+    }
+    if (showCastButton(widget.file)) {
+      _actions.add(CastButton(widget.file, key: const ValueKey("cast")));
     }
     if (!isFileHidden &&
         (isFileUploaded || canFavouriteLocally(widget.file)) &&
