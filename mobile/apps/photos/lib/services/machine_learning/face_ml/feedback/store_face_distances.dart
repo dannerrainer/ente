@@ -8,6 +8,9 @@ class StoreFaceDistances implements FaceDistances {
   StoreFaceDistances._(this._mlDataDB);
 
   static final instance = StoreFaceDistances._(RustMLDataDB.instance);
+  static final localGalleryInstance = StoreFaceDistances._(
+    RustMLDataDB.localGalleryInstance,
+  );
 
   @override
   Future<List<(String, double)>> suggestByMedian(

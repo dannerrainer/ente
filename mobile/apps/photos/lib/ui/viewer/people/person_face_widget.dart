@@ -307,7 +307,7 @@ class _PersonFaceWidgetState extends State<PersonFaceWidget>
       final mlDataDB = isLocalGalleryMode
           ? MLDataDB.localGalleryInstance
           : MLDataDB.instance;
-      if (isPerson && !isLocalGalleryMode) {
+      if (isPerson) {
         personEntity =
             PersonService.instance.getCachedPerson(widget.personId!) ??
             await PersonService.instance.getPerson(widget.personId!);

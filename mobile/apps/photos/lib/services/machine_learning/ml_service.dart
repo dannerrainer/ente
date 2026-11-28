@@ -830,7 +830,7 @@ class MLService {
     final clusterAllImagesTime = DateTime.now();
 
     final faceIdNotToCluster = <String, List<String>>{};
-    if (!isLocalGalleryMode) {
+    if (!isLocalGalleryMode || PersonService.isInitialized) {
       _logger.info('Pulling remote feedback before actually clustering');
       await PersonService.instance.sync();
       final persons = await PersonService.instance.getPersons();
@@ -843,7 +843,7 @@ class MLService {
         }
       }
     } else {
-      _logger.info("Skipping person metadata in local gallery mode");
+      _logger.info("Skipping person metadata, person service not ready");
     }
 
     try {

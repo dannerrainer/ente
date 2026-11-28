@@ -11,14 +11,19 @@ class StoreClusterAverages implements ClusterAverages {
   @override
   final Set<String> clusterIDs;
 
-  StoreClusterAverages._(this._mlDataDB, this.clusterIDs);
+  final bool _localGallery;
+
+  StoreClusterAverages._(this._mlDataDB, this.clusterIDs, this._localGallery);
 
   static Future<StoreClusterAverages> refresh(
     Map<String, int> allClusterIdsToCountMap,
     Set<String> ignoredClusters, {
     required int minClusterSize,
+    bool localGallery = false,
   }) async {
-    final mlDataDB = RustMLDataDB.instance;
+    final mlDataDB = localGallery
+        ? RustMLDataDB.localGalleryInstance
+        : RustMLDataDB.instance;
     final stopwatch = Stopwatch()..start();
     final clusterIDs = await (await mlDataDB.store).refreshClusterAverages(
       clusterFaceCounts: allClusterIdsToCountMap,
@@ -28,7 +33,7 @@ class StoreClusterAverages implements ClusterAverages {
     _logger.info(
       'Refreshed cluster averages in ${stopwatch.elapsedMilliseconds} ms, ${clusterIDs.length} clusters have an average (minClusterSize $minClusterSize)',
     );
-    return StoreClusterAverages._(mlDataDB, clusterIDs);
+    return StoreClusterAverages._(mlDataDB, clusterIDs, localGallery);
   }
 
   @override
@@ -38,7 +43,9 @@ class StoreClusterAverages implements ClusterAverages {
     required double maxDistance,
     required int count,
   }) {
-    return StoreClusterCentroidVectorDB.instance
+    return (_localGallery
+            ? StoreClusterCentroidVectorDB.localGalleryInstance
+            : StoreClusterCentroidVectorDB.instance)
         .bulkSearchNearestAllowedForClusters(
           queryClusterIDs,
           allowedClusterIDs,

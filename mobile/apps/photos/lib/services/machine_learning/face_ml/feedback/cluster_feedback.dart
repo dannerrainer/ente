@@ -5,7 +5,6 @@ import "package:ente_pure_utils/ente_pure_utils.dart";
 import "package:flutter/foundation.dart";
 import "package:logging/logging.dart";
 import "package:photos/core/event_bus.dart";
-import "package:photos/db/files_db.dart";
 import "package:photos/db/ml/base.dart";
 import "package:photos/db/ml/cluster_centroid_vector_db.dart";
 import "package:photos/db/ml/db.dart";
@@ -14,15 +13,13 @@ import "package:photos/models/base/id.dart";
 import "package:photos/models/file/file.dart";
 import "package:photos/models/ml/face/person.dart";
 import "package:photos/service_locator.dart";
-import "package:photos/services/machine_learning/face_ml/face_clustering/face_clustering.dart";
 import "package:photos/services/machine_learning/face_ml/face_filtering/face_filtering_constants.dart";
 import "package:photos/services/machine_learning/face_ml/feedback/cluster_averages.dart";
 import "package:photos/services/machine_learning/face_ml/feedback/dart_cluster_averages.dart";
-import "package:photos/services/machine_learning/face_ml/feedback/face_distances.dart";
 import "package:photos/services/machine_learning/face_ml/feedback/store_cluster_averages.dart";
+import "package:photos/services/machine_learning/face_ml/person/local_gallery_person_mode.dart";
 import "package:photos/services/machine_learning/face_ml/person/person_service.dart";
 import "package:photos/services/machine_learning/ml_result.dart";
-import "package:photos/services/search_service.dart";
 
 class ClusterSuggestion {
   final PersonEntity person;
@@ -48,11 +45,10 @@ class ClusterFeedbackService<T> {
   static const int _allPeopleSuggestionVectorResultCount = 120;
 
   ClusterFeedbackService._privateConstructor();
-  late final mlDataDB = MLDataDB.instance;
-  // Person suggestions belong to the Ente account, not the local gallery.
-  IMLDataDB<int> get _mlDataDBForCentroidVectorDb => MLDataDB.instance;
+  IMLDataDB<int> get mlDataDB => personMLDataDB;
+  IMLDataDB<int> get _mlDataDBForCentroidVectorDb => personMLDataDB;
   ClusterCentroidVectorDB get _clusterCentroidVectorDB =>
-      ClusterCentroidVectorDB.instance;
+      clusterCentroidVectorDBForMode;
   Future<void>? _prepareClusterCentroidVectorDbFuture;
 
   static final ClusterFeedbackService instance =
@@ -79,16 +75,6 @@ class ClusterFeedbackService<T> {
     PersonEntity person, {
     bool extremeFilesFirst = true,
   }) async {
-    assert(
-      !isLocalGalleryMode,
-      "Person suggestions require an Ente account and should not run in local gallery mode.",
-    );
-    if (isLocalGalleryMode) {
-      _logger.info(
-        "Skipping getSuggestionForPerson in local gallery mode because person suggestions require an Ente account",
-      );
-      return [];
-    }
     _logger.info(
       'getSuggestionForPerson ${kDebugMode ? person.data.name : person.remoteID}',
     );
@@ -109,12 +95,12 @@ class ClusterFeedbackService<T> {
         suggestionClusterIDs,
       );
       final Map<String, List<EnteFile>> clusterIDToFiles = {};
-      final allFiles = await SearchService.instance.getAllFilesForSearch();
-      for (final f in allFiles) {
-        if (!fileIdToClusterID.containsKey(f.uploadedFileID ?? -1)) {
+      final filesByID = await filesByMlFileIdForMode();
+      for (final MapEntry(key: fileID, value: f) in filesByID.entries) {
+        if (!fileIdToClusterID.containsKey(fileID)) {
           continue;
         }
-        final cluserIds = fileIdToClusterID[f.uploadedFileID ?? -1]!;
+        final cluserIds = fileIdToClusterID[fileID]!;
         for (final cluster in cluserIds) {
           if (clusterIDToFiles.containsKey(cluster)) {
             clusterIDToFiles[cluster]!.add(f);
@@ -165,10 +151,7 @@ class ClusterFeedbackService<T> {
     PersonEntity p,
   ) async {
     try {
-      final fileIDsToRemove = files
-          .map((file) => file.uploadedFileID)
-          .whereType<int>()
-          .toSet();
+      final fileIDsToRemove = (await mlFileIdsForFiles(files)).values.toSet();
 
       final manualFileIDs = p.data.manuallyAssigned.toSet();
       final manualToRemove = manualFileIDs.intersection(fileIDsToRemove);
@@ -188,7 +171,7 @@ class ClusterFeedbackService<T> {
           .then((iterable) => iterable.toList());
       faceIDs.retainWhere((faceID) {
         final fileID = getFileIdFromFaceId<int>(faceID);
-        return files.any((file) => file.uploadedFileID == fileID);
+        return fileIDsToRemove.contains(fileID);
       });
 
       if (faceIDs.isEmpty) {
@@ -202,10 +185,9 @@ class ClusterFeedbackService<T> {
         return;
       }
 
-      final fileIDToCreationTime = await FilesDB.instance
-          .getFileIDToCreationTime();
+      final fileIDToCreationTime = await fileIdToCreationTimeForMode();
 
-      final newFaceIdToClusterID = await FaceClustering.instance.reclusterFaces(
+      final newFaceIdToClusterID = await faceClusteringForMode.reclusterFaces(
         faceIDs,
         fileIDToCreationTime: fileIDToCreationTime,
         distanceThreshold: 0.20,
@@ -279,14 +261,14 @@ class ClusterFeedbackService<T> {
       final faceIDs = await mlDataDB
           .getFaceIDsForCluster(clusterID)
           .then((iterable) => iterable.toList());
+      final fileIDsToRemove = (await mlFileIdsForFiles(files)).values.toSet();
       faceIDs.retainWhere((faceID) {
         final fileID = getFileIdFromFaceId<int>(faceID);
-        return files.any((file) => file.uploadedFileID == fileID);
+        return fileIDsToRemove.contains(fileID);
       });
-      final fileIDToCreationTime = await FilesDB.instance
-          .getFileIDToCreationTime();
+      final fileIDToCreationTime = await fileIdToCreationTimeForMode();
 
-      final newFaceIdToClusterID = await FaceClustering.instance.reclusterFaces(
+      final newFaceIdToClusterID = await faceClusteringForMode.reclusterFaces(
         faceIDs,
         fileIDToCreationTime: fileIDToCreationTime,
         distanceThreshold: 0.20,
@@ -784,7 +766,7 @@ class ClusterFeedbackService<T> {
       }
 
       if (personIDToMedianCandidates.isNotEmpty) {
-        final closestByMedian = await FaceDistances.instance
+        final closestByMedian = await faceDistancesForMode
             .closestByMedianPerPerson(
               personIDToQueryClusters,
               personIDToMedianCandidates,
@@ -842,12 +824,8 @@ class ClusterFeedbackService<T> {
       );
 
       final clusterIDToFiles = <String, List<EnteFile>>{};
-      final allFiles = await SearchService.instance.getAllFilesForSearch();
-      for (final file in allFiles) {
-        final fileID = file.uploadedFileID;
-        if (fileID == null) {
-          continue;
-        }
+      final filesByID = await filesByMlFileIdForMode();
+      for (final MapEntry(key: fileID, value: file) in filesByID.entries) {
         final clusterIDs = fileIdToClusterID[fileID];
         if (clusterIDs == null) {
           continue;
@@ -1016,12 +994,8 @@ class ClusterFeedbackService<T> {
       suggestionClusterIDs,
     );
     final clusterIDToFiles = <String, List<EnteFile>>{};
-    final allFiles = await SearchService.instance.getAllFilesForSearch();
-    for (final file in allFiles) {
-      final fileID = file.uploadedFileID;
-      if (fileID == null) {
-        continue;
-      }
+    final filesByID = await filesByMlFileIdForMode();
+    for (final MapEntry(key: fileID, value: file) in filesByID.entries) {
       final clusterIds = fileIdToClusterID[fileID];
       if (clusterIds == null) {
         continue;
@@ -1212,9 +1186,8 @@ class ClusterFeedbackService<T> {
 
   Future<Map<String, List<String>>> splitCluster(String clusterID) async {
     final faceIDs = await mlDataDB.getFaceIDsForCluster(clusterID);
-    final fileIDToCreationTime = await FilesDB.instance
-        .getFileIDToCreationTime();
-    final newFaceIdToClusterID = await FaceClustering.instance.reclusterFaces(
+    final fileIDToCreationTime = await fileIdToCreationTimeForMode();
+    final newFaceIdToClusterID = await faceClusteringForMode.reclusterFaces(
       faceIDs.toList(),
       fileIDToCreationTime: fileIDToCreationTime,
       distanceThreshold: 0.22,
@@ -1384,7 +1357,7 @@ class ClusterFeedbackService<T> {
     );
 
     w?.logAndReset("Starting median test");
-    final suggestionsMedian = await FaceDistances.instance.suggestByMedian(
+    final suggestionsMedian = await faceDistancesForMode.suggestByMedian(
       personClusters,
       otherClusterIdsCandidates,
       sampleSize: sampleSize,
@@ -1422,16 +1395,6 @@ class ClusterFeedbackService<T> {
     double threshold, {
     Set<String>? extraIgnoredClusters,
   }) async {
-    assert(
-      !isLocalGalleryMode,
-      "Fast person suggestions require an Ente account and should not run in local gallery mode.",
-    );
-    if (isLocalGalleryMode) {
-      _logger.info(
-        "Skipping _getFastSuggestions in local gallery mode because person suggestions require an Ente account",
-      );
-      return [];
-    }
     final allClusterIdsToCountMap = (await mlDataDB.clusterIdToFaceCount());
     final personignoredClusters = await mlDataDB.getPersonIgnoredClusters(
       person.remoteID,
@@ -1466,12 +1429,14 @@ class ClusterFeedbackService<T> {
         allClusterIdsToCountMap,
         ignoredClusters,
         minClusterSize: minClusterSize,
+        localGallery: isLocalGalleryMode,
       );
     }
     return DartClusterAverages.refresh(
       allClusterIdsToCountMap,
       ignoredClusters,
       minClusterSize: minClusterSize,
+      localGallery: isLocalGalleryMode,
       shouldPersistClusterSummaryUpdates:
           _prepareClusterCentroidVectorDbFuture == null,
     );
@@ -1607,7 +1572,7 @@ class ClusterFeedbackService<T> {
               !onlySortBigSuggestions || suggestion.filesInCluster.length > 8,
         )
         .toList(growable: false);
-    final distancesBySuggestion = FaceDistances.instance.distancesToPersons([
+    final distancesBySuggestion = faceDistancesForMode.distancesToPersons([
       for (final suggestion in suggestionsToSort)
         (suggestion.person.remoteID, suggestion.faceIDsInCluster),
     ]);
@@ -1623,14 +1588,15 @@ class ClusterFeedbackService<T> {
       for (final (faceID, distance) in faceDistances) {
         fileIdToDistanceMap[getFileIdFromFaceId<int>(faceID)] = distance;
       }
+      final fileIDs = await mlFileIdsForFiles(suggestion.filesInCluster);
       suggestion.filesInCluster.sort((b, a) {
-        final double distanceA = fileIdToDistanceMap[a.uploadedFileID!] ?? -1;
-        final double distanceB = fileIdToDistanceMap[b.uploadedFileID!] ?? -1;
+        final double distanceA = fileIdToDistanceMap[fileIDs[a]] ?? -1;
+        final double distanceB = fileIdToDistanceMap[fileIDs[b]] ?? -1;
         return distanceA.compareTo(distanceB);
       });
 
       debugPrint(
-        "[${_logger.name}] Sorted suggestions for cluster $clusterID based on distance to person: ${suggestion.filesInCluster.map((e) => fileIdToDistanceMap[e.uploadedFileID]).toList()}",
+        "[${_logger.name}] Sorted suggestions for cluster $clusterID based on distance to person: ${suggestion.filesInCluster.map((e) => fileIdToDistanceMap[fileIDs[e]]).toList()}",
       );
     }
 

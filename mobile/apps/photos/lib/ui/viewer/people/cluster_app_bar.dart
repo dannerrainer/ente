@@ -16,6 +16,7 @@ import 'package:photos/models/selected_files.dart';
 import "package:photos/service_locator.dart" show isLocalGalleryMode;
 import 'package:photos/services/collections_service.dart';
 import "package:photos/services/machine_learning/face_ml/feedback/cluster_feedback.dart";
+import "package:photos/services/machine_learning/face_ml/person/local_gallery_person_mode.dart";
 import "package:photos/services/machine_learning/ml_result.dart";
 import 'package:photos/ui/actions/collection/collection_sharing_actions.dart';
 import 'package:photos/ui/components/buttons/button_widget.dart';
@@ -222,7 +223,7 @@ class _AppBarWidgetState extends State<ClusterAppBar> {
             size: IconSizes.small,
           ),
         ),
-      if (!isLocalGalleryMode && hasAccount) ...[
+      ...[
         EntePopupMenuOption(
           value: ClusterPopupAction.ignore,
           label: context.strings.ignorePerson,
@@ -319,9 +320,16 @@ class _AppBarWidgetState extends State<ClusterAppBar> {
           final biggestClusterFileIDs = newClusterIDToFaceIDs[biggestClusterID]!
               .map((e) => getFileIdFromFaceId<int>(e))
               .toList();
-          biggestClusterFiles = await FilesDB.instance
-              .getFileIDToFileFromIDs(biggestClusterFileIDs)
-              .then((mapping) => mapping.values.toList());
+          biggestClusterFiles = isLocalGalleryMode
+              ? await filesByMlFileIdForMode().then(
+                  (filesByID) => biggestClusterFileIDs
+                      .map((id) => filesByID[id])
+                      .whereType<EnteFile>()
+                      .toList(),
+                )
+              : await FilesDB.instance
+                    .getFileIDToFileFromIDs(biggestClusterFileIDs)
+                    .then((mapping) => mapping.values.toList());
           // Keep the replacement gallery in newest-first order.
           biggestClusterFiles.sort(
             (a, b) => b.creationTime!.compareTo(a.creationTime!),

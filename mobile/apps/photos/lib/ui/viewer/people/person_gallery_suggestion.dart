@@ -5,11 +5,11 @@ import "package:ente_strings/ente_strings.dart";
 import 'package:flutter/material.dart';
 import "package:logging/logging.dart";
 import "package:photos/core/event_bus.dart";
-import "package:photos/db/ml/db.dart";
 import "package:photos/events/people_changed_event.dart";
 import "package:photos/models/file/file.dart";
 import "package:photos/models/ml/face/person.dart";
 import "package:photos/services/machine_learning/face_ml/feedback/cluster_feedback.dart";
+import "package:photos/services/machine_learning/face_ml/person/local_gallery_person_mode.dart";
 import "package:photos/theme/ente_theme.dart";
 import "package:photos/ui/viewer/people/cluster_page.dart";
 import "package:photos/ui/viewer/people/face_thumbnail_squircle.dart";
@@ -219,7 +219,7 @@ class _PersonGallerySuggestionState extends State<PersonGallerySuggestion>
     final faceCropsList = await Future.wait(futures);
     final faceCrops = <int, Uint8List?>{};
     for (var i = 0; i < faceCropsList.length; i++) {
-      faceCrops[files[i].uploadedFileID!] = faceCropsList[i];
+      faceCrops[faceCropKey(files[i])] = faceCropsList[i];
     }
     return faceCrops;
   }
@@ -328,7 +328,7 @@ class _PersonGallerySuggestionState extends State<PersonGallerySuggestion>
   }
 
   Future<void> _captureNotPersonFeedback(ClusterSuggestion suggestion) async {
-    await MLDataDB.instance.captureNotPersonFeedback(
+    await personMLDataDB.captureNotPersonFeedback(
       personID: relevantPerson.remoteID,
       clusterID: suggestion.clusterIDToMerge,
     );
@@ -683,7 +683,7 @@ class _PersonGallerySuggestionState extends State<PersonGallerySuggestion>
       Uint8List? faceCrop;
       if (i != -1) {
         file = files[i];
-        faceCrop = faceCrops[file.uploadedFileID!];
+        faceCrop = faceCrops[faceCropKey(file)];
       }
 
       if (i > start) {
@@ -708,7 +708,7 @@ class _PersonGallerySuggestionState extends State<PersonGallerySuggestion>
                       )
                     : FileFaceWidget(
                         key: ValueKey(
-                          'face_${currentSuggestionIndex}_${file!.uploadedFileID}',
+                          'face_${currentSuggestionIndex}_${faceCropKey(file!)}',
                         ),
                         file,
                         faceCrop: faceCrop,
