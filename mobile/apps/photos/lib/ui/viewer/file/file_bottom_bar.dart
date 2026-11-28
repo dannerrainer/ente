@@ -122,6 +122,7 @@ class FileBottomBarState extends State<FileBottomBar> {
     }
 
     if (!widget.file.isTrash) {
+      final shareButtonIndex = children.length;
       if (isOwnedByUser) {
         children.add(
           Tooltip(
@@ -164,6 +165,7 @@ class FileBottomBarState extends State<FileBottomBar> {
           ),
         ),
       );
+      children.insert(shareButtonIndex, children.removeLast());
 
       if (widget.file.isUploaded && !isFileHidden) {
         children.add(
