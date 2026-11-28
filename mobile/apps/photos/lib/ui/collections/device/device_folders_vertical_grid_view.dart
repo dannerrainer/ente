@@ -19,6 +19,7 @@ import "package:photos/settings/local_settings.dart";
 import "package:photos/ui/collections/device/dcim_device_folders_sliver.dart";
 import "package:photos/ui/collections/device/device_folder_list_item.dart";
 import "package:photos/ui/collections/device/device_folder_row_item.dart";
+import "package:photos/ui/collections/device/local_favourites_album.dart";
 import 'package:photos/ui/components/searchable_appbar.dart';
 import "package:photos/ui/tabs/albums/empty_states/on_device_empty_state.dart";
 import 'package:photos/ui/viewer/gallery/empty_state.dart';
@@ -151,6 +152,8 @@ class _DeviceFolderVerticalGridViewBodyState
     final deviceCollections = await FilesDB.instance.getDeviceCollections(
       includeCoverThumbnail: true,
     );
+    final favourites = await loadLocalFavouritesCollection();
+    if (favourites != null) deviceCollections.add(favourites);
     _cachedDeviceCollections = deviceCollections;
     _cachedUserID = userID;
     return deviceCollections;
@@ -205,6 +208,7 @@ class _DeviceFolderVerticalGridViewBodyState
             widget.sortKey,
             widget.sortDirection,
           );
+          moveLocalFavouritesFirst(deviceCollections);
 
           if (deviceCollections.isEmpty) {
             if (widget.emptyStateSliver != null) {

@@ -19,6 +19,7 @@ import "package:photos/ui/collections/album/new_list_item.dart";
 import "package:photos/ui/collections/album/new_row_item.dart";
 import "package:photos/ui/collections/device/device_folder_list_item.dart";
 import "package:photos/ui/collections/device/device_folder_row_item.dart";
+import "package:photos/ui/collections/device/local_favourites_album.dart";
 import "package:photos/ui/collections/device/move_to_dcim_album.dart";
 import "package:photos/ui/notification/toast.dart";
 
@@ -95,7 +96,8 @@ class _DcimDeviceFoldersSliverState extends State<DcimDeviceFoldersSliver> {
     for (final deviceCollection in widget.deviceCollections) {
       if (hiddenIDs.contains(deviceCollection.id)) {
         hiddenFolders.add(deviceCollection);
-      } else if (dcimAlbumPathIDs.contains(deviceCollection.id)) {
+      } else if (dcimAlbumPathIDs.contains(deviceCollection.id) ||
+          isLocalFavouritesCollection(deviceCollection)) {
         albums.add(deviceCollection);
       } else {
         otherFolders.add(deviceCollection);
@@ -146,6 +148,7 @@ class _DcimDeviceFoldersSliverState extends State<DcimDeviceFoldersSliver> {
   void Function(BuildContext context)? _onLongPressFor(
     DeviceCollection deviceCollection,
   ) {
+    if (isLocalFavouritesCollection(deviceCollection)) return null;
     return (itemContext) =>
         _showFolderVisibilityMenu(itemContext, deviceCollection);
   }

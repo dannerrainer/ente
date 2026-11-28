@@ -13,8 +13,10 @@ import 'package:photos/events/local_photos_updated_event.dart';
 import 'package:photos/gateways/collections/models/create_request.dart';
 import 'package:photos/models/collection/collection.dart';
 import 'package:photos/models/file/file.dart';
+import 'package:photos/service_locator.dart';
 import "package:photos/services/authenticated_session.dart";
 import 'package:photos/services/collections_service.dart';
+import 'package:photos/services/local_favourites_service.dart';
 import 'package:photos/services/sync/remote_sync_service.dart';
 import "package:photos/src/rust/third_party/ente_frb_lib/collections.dart";
 import 'package:photos/ui/actions/collection/collection_sharing_actions.dart';
@@ -54,6 +56,7 @@ class FavoritesService {
             }
           }
         });
+    if (isLocalGalleryMode) await LocalFavouritesService.instance.init();
     await _warmUpCache();
     Bus.instance.fire(FavoritesServiceInitCompleteEvent());
   }
@@ -89,6 +92,9 @@ class FavoritesService {
   }
 
   bool isFavoriteCache(EnteFile file, {bool checkOnlyAlbum = false}) {
+    if (isLocalGalleryMode) {
+      return LocalFavouritesService.instance.isFavourite(file);
+    }
     if (file.collectionID != null &&
         _cachedFavoritesCollectionID != null &&
         file.collectionID == _cachedFavoritesCollectionID) {
@@ -110,6 +116,9 @@ class FavoritesService {
   }
 
   Future<bool> isFavorite(EnteFile file) async {
+    if (isLocalGalleryMode) {
+      return LocalFavouritesService.instance.isFavourite(file);
+    }
     final collection = await getFavoritesCollection();
     if (collection == null || file.uploadedFileID == null) {
       return false;
@@ -152,6 +161,9 @@ class FavoritesService {
   }
 
   Future<void> addToFavorites(BuildContext context, EnteFile file) async {
+    if (isLocalGalleryMode) {
+      return LocalFavouritesService.instance.setFavourite(file, true);
+    }
     final collectionID = await _getOrCreateFavoriteCollectionID();
     final List<EnteFile> files = [file];
     if (file.uploadedFileID == null) {
@@ -198,6 +210,9 @@ class FavoritesService {
   }
 
   Future<void> removeFromFavorites(BuildContext context, EnteFile file) async {
+    if (isLocalGalleryMode) {
+      return LocalFavouritesService.instance.setFavourite(file, false);
+    }
     final EnteFile originalFile = file;
     final inUploadID = file.uploadedFileID;
     if (inUploadID == null) {
