@@ -37,6 +37,7 @@ import "package:photos/ui/common/photo_library_add_permission.dart";
 import 'package:photos/ui/notification/toast.dart';
 import 'package:photos/ui/viewer/actions/suggest_delete_sheet.dart';
 import "package:photos/ui/viewer/file/detail_page.dart";
+import "package:photos/ui/viewer/file/file_date_title.dart";
 import "package:photos/ui/viewer/file/video_control/video_speed_bottom_sheet.dart";
 import "package:photos/ui/viewer/file/video_stream_change.dart";
 import "package:photos/ui/viewer/file/viewer_app_bar.dart";
@@ -201,6 +202,7 @@ class FileAppBarState extends State<FileAppBar> {
           }
           isGuestView ? _requestAuthentication() : Navigator.of(context).pop();
         },
+        title: shouldShowActions ? FileDateTitle(file: widget.file) : null,
         actions: shouldShowActions ? _actions : [],
       ),
     );

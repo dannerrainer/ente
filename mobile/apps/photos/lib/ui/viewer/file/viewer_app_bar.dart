@@ -4,12 +4,14 @@ class ViewerAppBar extends StatelessWidget {
   final bool visible;
   final VoidCallback onBackPressed;
   final List<Widget> actions;
+  final Widget? title;
   final Key? toolbarKey;
 
   const ViewerAppBar({
     required this.visible,
     required this.onBackPressed,
     this.actions = const [],
+    this.title,
     this.toolbarKey,
     super.key,
   });
@@ -50,6 +52,8 @@ class ViewerAppBar extends StatelessWidget {
                   icon: const Icon(Icons.arrow_back),
                   onPressed: onBackPressed,
                 ),
+                title: title,
+                centerTitle: true,
                 actions: actions,
                 elevation: 0,
                 backgroundColor: Colors.transparent,
