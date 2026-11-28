@@ -1,4 +1,5 @@
 import "dart:async";
+import "dart:io";
 
 import "package:ente_components/ente_components.dart";
 import "package:ente_strings/ente_strings.dart";
@@ -46,6 +47,21 @@ class _MemoriesSettingsScreenState extends State<MemoriesSettingsScreen> {
               value: () => localSettings.isSmartMemoriesEnabled,
               onChanged: () async {
                 unawaited(_toggleUpdateMemories());
+              },
+            ),
+          ),
+        ],
+        if (Platform.isAndroid) ...[
+          const SizedBox(height: 8),
+          MenuComponent(
+            title: "Only photos from DCIM",
+            trailing: ToggleSwitchComponent.async(
+              value: () => localSettings.memoriesOnlyFromDcim,
+              onChanged: () async {
+                await localSettings.setMemoriesOnlyFromDcim(
+                  !localSettings.memoriesOnlyFromDcim,
+                );
+                unawaited(memoriesCacheService.recomputeMemories());
               },
             ),
           ),

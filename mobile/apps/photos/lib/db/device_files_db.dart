@@ -404,6 +404,17 @@ extension DeviceFiles on FilesDB {
     return FileLoadResult(dedupe, files.length == limit);
   }
 
+  Future<Set<String>> getLocalIDsInDevicePaths(Set<String> pathIDs) async {
+    if (pathIDs.isEmpty) return {};
+    final db = await sqliteAsyncDB;
+    final placeholders = List.filled(pathIDs.length, '?').join(',');
+    final rows = await db.getAll(
+      'SELECT DISTINCT id FROM device_files WHERE path_id IN ($placeholders)',
+      pathIDs.toList(growable: false),
+    );
+    return rows.map((row) => row['id'] as String).toSet();
+  }
+
   Future<Map<String, String>> getSampleLocalIDPerDevicePath() async {
     final db = await sqliteAsyncDB;
     final rows = await db.getAll(

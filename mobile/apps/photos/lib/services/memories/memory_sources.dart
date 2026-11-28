@@ -1,3 +1,5 @@
+import "dart:io";
+
 import "package:collection/collection.dart";
 import "package:photos/db/files_db.dart";
 import "package:photos/db/memories_db.dart";
@@ -6,6 +8,7 @@ import "package:photos/models/file/file.dart";
 import "package:photos/models/metadata/common_keys.dart";
 import "package:photos/service_locator.dart";
 import "package:photos/services/collections_service.dart";
+import "package:photos/services/dcim_folders_service.dart";
 import "package:photos/services/filter/db_filters.dart";
 import "package:photos/services/search_service.dart";
 
@@ -45,11 +48,17 @@ Future<Map<int, EnteFile>> getFilesAndMapForMemories({
       }
     }
   }
+  final dcimLocalIDs = Platform.isAndroid && localSettings.memoriesOnlyFromDcim
+      ? await DcimFoldersService.instance.dcimLocalIDs()
+      : null;
   final candidateFiles = <EnteFile>[];
   for (final file in sourceFiles) {
     final localId = file.localID;
     final hasLocalId = localId != null && localId.isNotEmpty;
     if (requireLocalId && !hasLocalId) {
+      continue;
+    }
+    if (dcimLocalIDs != null && !dcimLocalIDs.contains(localId)) {
       continue;
     }
     final hasId = useLocalIntIds

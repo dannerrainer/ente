@@ -12,6 +12,7 @@ import 'package:photos/ui/viewer/gallery/device/device_folder_page.dart';
 class DeviceFolderRowItem extends StatelessWidget {
   final DeviceCollection deviceCollection;
   final double sideOfThumbnail;
+  final void Function(BuildContext context)? onLongPress;
 
   static const _cornerRadius = 20.0;
   static const _cornerSmoothing = 0.6;
@@ -22,6 +23,7 @@ class DeviceFolderRowItem extends StatelessWidget {
   const DeviceFolderRowItem(
     this.deviceCollection, {
     this.sideOfThumbnail = 120,
+    this.onLongPress,
     super.key,
   });
 
@@ -30,6 +32,7 @@ class DeviceFolderRowItem extends StatelessWidget {
     final isBackedUp = deviceCollection.shouldBackup;
     final colors = context.componentColors;
     return GestureDetector(
+      onLongPress: onLongPress == null ? null : () => onLongPress!(context),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[

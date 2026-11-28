@@ -1,3 +1,5 @@
+import "dart:io";
+
 import "package:ente_components/ente_components.dart";
 import "package:ente_components/hugeicons.dart";
 import "package:ente_pure_utils/ente_pure_utils.dart";
@@ -122,6 +124,22 @@ class _FilePropertiesItemWidgetState extends State<FilePropertiesItemWidget> {
       }
     }
 
+    final devicePath = await _devicePath();
+    if (devicePath != null) {
+      subSectionWidgets.add(SelectableText(devicePath, style: textStyle));
+    }
+
     return Future.value(subSectionWidgets);
+  }
+
+  // iOS has no stable file path; it only gives a copy in a temp folder.
+  Future<String?> _devicePath() async {
+    if (!Platform.isAndroid) return null;
+    try {
+      final asset = await widget.file.getAsset;
+      return (await asset?.file)?.path;
+    } catch (_) {
+      return null;
+    }
   }
 }

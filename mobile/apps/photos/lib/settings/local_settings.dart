@@ -100,6 +100,8 @@ class LocalSettings {
   static const _kCFUploadProxyEnabled = "ls.cf_upload_proxy_enabled";
   static const _kSharedPhotoFeedCutoffTime = "ls.shared_photo_feed_cutoff_time";
   static const _memoryLaneSeenKey = "faces_timeline_seen_person_ids";
+  static const _kHiddenDeviceFolderIDs = "ls.hidden_device_folder_ids";
+  static const _kMemoriesOnlyFromDcim = "ls.memories_only_from_dcim";
   static const _kChristmasBannerEnabled = "ls.christmas_banner_enabled";
   static const _kPetRecognitionEnabled = "ls.pet_recognition_enabled";
   static const _kAutoMergeThresholdOverride = "ml_debug.auto_merge_threshold";
@@ -423,6 +425,13 @@ class LocalSettings {
     return value;
   }
 
+  bool get memoriesOnlyFromDcim =>
+      _prefs.getBool(_kMemoriesOnlyFromDcim) ?? false;
+
+  Future<void> setMemoriesOnlyFromDcim(bool value) async {
+    await _prefs.setBool(_kMemoriesOnlyFromDcim, value);
+  }
+
   bool get isOnThisDayNotificationsEnabled =>
       _prefs.getBool(kOnThisDayNotificationsEnabled) ?? true;
 
@@ -477,6 +486,22 @@ class LocalSettings {
     }
     seenIds.add(personId);
     await _prefs.setStringList(_memoryLaneSeenKey, seenIds);
+  }
+
+  Set<String> hiddenDeviceFolderIDs() =>
+      (_prefs.getStringList(_kHiddenDeviceFolderIDs) ?? const []).toSet();
+
+  Future<void> setDeviceFolderHidden(
+    String pathID, {
+    required bool hidden,
+  }) async {
+    final ids = hiddenDeviceFolderIDs();
+    if (hidden) {
+      ids.add(pathID);
+    } else {
+      ids.remove(pathID);
+    }
+    await _prefs.setStringList(_kHiddenDeviceFolderIDs, ids.toList());
   }
 
   //#region todo:(NG) remove this section, only needed for internal testing to see
