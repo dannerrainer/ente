@@ -38,6 +38,7 @@ final class ChromecastChannel {
   }
 
   Stream<ChromecastMessage> get messages => _messages.stream;
+  InternetAddress get remoteAddress => _socket.remoteAddress;
 
   static Future<ChromecastChannel> connect(
     List<String> addresses,

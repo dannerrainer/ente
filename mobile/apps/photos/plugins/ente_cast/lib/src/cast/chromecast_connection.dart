@@ -1,4 +1,5 @@
 import "dart:async";
+import "dart:io";
 
 import "package:ente_cast/src/cast/chromecast_channel.dart";
 import "package:ente_cast/src/cast/chromecast_device.dart";
@@ -32,6 +33,8 @@ final class ChromecastConnection {
 
   Stream<ChromecastMessage> get messages => _messages.stream;
   Stream<ChromecastConnectionState> get states => _states.stream;
+  ChromecastConnectionState get state => _state;
+  InternetAddress get remoteAddress => _channel.remoteAddress;
 
   static Future<ChromecastConnection> connect(
     String sourceID,
