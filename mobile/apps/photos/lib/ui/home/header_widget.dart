@@ -12,7 +12,7 @@ import 'package:photos/ui/home/status_bar_widget.dart';
 
 class HeaderWidget extends StatefulWidget {
   final bool showGetStartedBanner;
-  final String? title;
+  final Widget? title;
 
   const HeaderWidget({this.showGetStartedBanner = true, this.title, super.key});
 

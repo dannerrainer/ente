@@ -322,7 +322,7 @@ class _AlbumVerticalListWidgetState extends State<AlbumVerticalListWidget> {
       Navigator.pop(context);
       showToast(context, context.strings.createAlbumActionHint);
       Bus.instance.fire(
-        TabChangedEvent(homeTabIndex, TabChangedEventSource.collectionsPage),
+        TabChangedEvent(defaultTabIndex, TabChangedEventSource.collectionsPage),
       );
     }
   }

@@ -42,7 +42,7 @@ import "package:photos/ui/settings/ml/ml_consent_sheet.dart";
 
 class StatusBarWidget extends StatefulWidget {
   /// Shown in place of the ente logo.
-  final String? title;
+  final Widget? title;
 
   const StatusBarWidget({this.title, super.key});
 
@@ -146,18 +146,17 @@ class _StatusBarWidgetState extends State<StatusBarWidget> {
                   },
                   child: const SyncStatusWidget(),
                 )
-              : widget.title != null
-              ? Text(widget.title!, style: getEnteTextTheme(context).largeBold)
-              : SvgPicture.asset(
-                  "assets/ente-branding.svg",
-                  height: 15,
-                  colorFilter: ColorFilter.mode(
-                    Theme.of(context).brightness == Brightness.light
-                        ? Colors.black
-                        : Colors.white,
-                    BlendMode.srcIn,
-                  ),
-                ),
+              : widget.title ??
+                    SvgPicture.asset(
+                      "assets/ente-branding.svg",
+                      height: 15,
+                      colorFilter: ColorFilter.mode(
+                        Theme.of(context).brightness == Brightness.light
+                            ? Colors.black
+                            : Colors.white,
+                        BlendMode.srcIn,
+                      ),
+                    ),
         ),
         _showErrorBanner
             ? Divider(height: 8, color: getEnteColorScheme(context).strokeFaint)
