@@ -22,6 +22,7 @@ import "package:photos/models/file/file_sort_order.dart";
 import 'package:photos/models/file_load_result.dart';
 import "package:photos/models/gallery/gallery_groups.dart";
 import "package:photos/models/gallery_type.dart";
+import "package:photos/models/home_tab.dart";
 import 'package:photos/models/selected_files.dart';
 import "package:photos/service_locator.dart" show localSettings;
 import "package:photos/settings/local_settings.dart" show GalleryLayoutType;
@@ -283,7 +284,9 @@ class GalleryState extends State<Gallery> with WidgetsBindingObserver {
     ) async {
       // todo: Assign ID to Gallery and fire generic event with ID &
       //  target index/date
-      if (mounted && event.selectedIndex == 0) {
+      if (mounted &&
+          (event.selectedIndex == homeTabIndex ||
+              event.selectedIndex == dcimTabIndex)) {
         await _scrollController.animateTo(
           0,
           duration: const Duration(milliseconds: 250),
