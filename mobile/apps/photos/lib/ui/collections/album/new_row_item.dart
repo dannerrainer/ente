@@ -11,12 +11,14 @@ class NewAlbumRowItemWidget extends StatelessWidget {
   final double height;
   final double width;
   final Future<void> Function(BuildContext context)? onTap;
+  final String? label;
 
   const NewAlbumRowItemWidget({
     super.key,
     required this.height,
     required this.width,
     this.onTap,
+    this.label,
   });
 
   @override
@@ -44,7 +46,7 @@ class NewAlbumRowItemWidget extends StatelessWidget {
           ),
           const SizedBox(height: _thumbnailToTextSpacing),
           Text(
-            context.strings.createAlbum,
+            label ?? context.strings.createAlbum,
             style: TextStyles.body.copyWith(color: colors.textLight),
             maxLines: 1,
             softWrap: false,

@@ -41,7 +41,10 @@ import "package:photos/ui/settings/backup/backup_status_screen.dart";
 import "package:photos/ui/settings/ml/ml_consent_sheet.dart";
 
 class StatusBarWidget extends StatefulWidget {
-  const StatusBarWidget({super.key});
+  /// Shown in place of the ente logo.
+  final String? title;
+
+  const StatusBarWidget({this.title, super.key});
 
   @override
   State<StatusBarWidget> createState() => _StatusBarWidgetState();
@@ -143,6 +146,8 @@ class _StatusBarWidgetState extends State<StatusBarWidget> {
                   },
                   child: const SyncStatusWidget(),
                 )
+              : widget.title != null
+              ? Text(widget.title!, style: getEnteTextTheme(context).largeBold)
               : SvgPicture.asset(
                   "assets/ente-branding.svg",
                   height: 15,

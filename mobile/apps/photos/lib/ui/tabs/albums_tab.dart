@@ -44,6 +44,9 @@ enum _AlbumsFilter { ente, onDevice, shared, received }
 
 enum _AlbumsMenuAction { toggleView, name, lastUpdated }
 
+// On Android, device folders show as DCIM albums and other folders.
+bool get _showDcimSections => Platform.isAndroid;
+
 const double _albumsMoreOverlayWidth = 72;
 
 class AlbumsTab extends StatefulWidget {
@@ -79,7 +82,7 @@ class _AlbumsTabState extends State<AlbumsTab>
   static const double _kContentBottomPadding = 200;
 
   final ValueNotifier<_AlbumsFilter> _filter = ValueNotifier(
-    _AlbumsFilter.ente,
+    _showDcimSections ? _AlbumsFilter.onDevice : _AlbumsFilter.ente,
   );
   final ValueNotifier<List<Collection>?> _enteCollections = ValueNotifier(null);
   final ValueNotifier<List<Collection>?> _sharedCollections = ValueNotifier(
@@ -562,8 +565,11 @@ class _AlbumsTabState extends State<AlbumsTab>
             showEmptyState: true,
             topPadding: 8,
             bottomPadding: 0,
-            sectionHeader: _buildSearchSectionHeader(strings.onDevice),
+            sectionHeader: _showDcimSections
+                ? null
+                : _buildSearchSectionHeader(strings.onDevice),
             emptyStateSliver: _buildGlobalSearchEmptyStateSliver(strings),
+            showDcimSections: _showDcimSections,
           ),
           const SliverToBoxAdapter(
             child: SizedBox(height: _kContentBottomPadding),
@@ -617,10 +623,13 @@ class _AlbumsTabState extends State<AlbumsTab>
           showEmptyState: shouldShowDeviceSearchState,
           topPadding: 8,
           bottomPadding: 0,
-          sectionHeader: _buildSearchSectionHeader(strings.onDevice),
+          sectionHeader: _showDcimSections
+              ? null
+              : _buildSearchSectionHeader(strings.onDevice),
           emptyStateSliver: shouldShowDeviceSearchState
               ? _buildGlobalSearchEmptyStateSliver(strings)
               : null,
+          showDcimSections: _showDcimSections,
         ),
         ..._buildCollectionSearchSectionSlivers(
           title: strings.sharedAlbumsLabel,
@@ -672,6 +681,7 @@ class _AlbumsTabState extends State<AlbumsTab>
           sortKey: _sortKey.value,
           sortDirection: _sortDirection.value,
           bottomPadding: _kContentBottomPadding,
+          showDcimSections: _showDcimSections,
         );
     }
     if (collections == null) {
@@ -1027,7 +1037,9 @@ class _AlbumsTabState extends State<AlbumsTab>
                                               ],
                                               _AlbumsFilterChip(
                                                 filter: _AlbumsFilter.onDevice,
-                                                label: strings.onDevice,
+                                                label: _showDcimSections
+                                                    ? strings.albums
+                                                    : strings.onDevice,
                                                 selected:
                                                     effectiveFilter ==
                                                     _AlbumsFilter.onDevice,

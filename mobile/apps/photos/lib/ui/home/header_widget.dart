@@ -11,7 +11,10 @@ import "package:photos/ui/home/memories/memories_strip.dart";
 import 'package:photos/ui/home/status_bar_widget.dart';
 
 class HeaderWidget extends StatefulWidget {
-  const HeaderWidget({super.key});
+  final bool showGetStartedBanner;
+  final String? title;
+
+  const HeaderWidget({this.showGetStartedBanner = true, this.title, super.key});
 
   @override
   State<HeaderWidget> createState() => _HeaderWidgetState();
@@ -41,13 +44,14 @@ class _HeaderWidgetState extends State<HeaderWidget> {
   Widget build(BuildContext context) {
     _logger.info("Building header widget");
     final bool showGetStartedBanner =
+        widget.showGetStartedBanner &&
         isLocalGalleryMode &&
         !localSettings.localGalleryModeEnabledThisSession &&
         !Configuration.instance.hasConfiguredAccount();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const StatusBarWidget(),
+        StatusBarWidget(title: widget.title),
         if (showGetStartedBanner) const GetStartedBanner(),
         MemoriesStripWidget(key: ValueKey(isLocalGalleryMode)),
       ],

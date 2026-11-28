@@ -11,8 +11,13 @@ import 'package:photos/ui/viewer/gallery/device/device_folder_page.dart';
 
 class DeviceFolderListItem extends StatelessWidget {
   final DeviceCollection deviceCollection;
+  final void Function(BuildContext context)? onLongPress;
 
-  const DeviceFolderListItem(this.deviceCollection, {super.key});
+  const DeviceFolderListItem(
+    this.deviceCollection, {
+    this.onLongPress,
+    super.key,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -21,6 +26,7 @@ class DeviceFolderListItem extends StatelessWidget {
 
     return ThumbnailListItem(
       backgroundColor: thumbnailListItemBackgroundColor(context),
+      onLongPress: onLongPress == null ? null : () => onLongPress!(context),
       onTap: () {
         routeToPage(
           context,
