@@ -159,32 +159,38 @@ class _HomeNavBar extends StatelessWidget {
     required this.onTabChange,
   });
 
-  static const _tabs = [
-    _HomeNavTab(
+  static const _tabs = {
+    homeTabIndex: _HomeNavTab(
       semanticLabel: 'Home',
       semanticIdentifier: 'ente.photos.tab.home',
       outlineAsset: 'assets/icons/nav_bar/home_outline.svg',
       filledAsset: 'assets/icons/nav_bar/home_filled.svg',
     ),
-    _HomeNavTab(
+    albumsTabIndex: _HomeNavTab(
       semanticLabel: 'Albums',
       semanticIdentifier: 'ente.photos.tab.albums',
       outlineAsset: 'assets/icons/nav_bar/albums_outline.svg',
       filledAsset: 'assets/icons/nav_bar/albums_filled.svg',
     ),
-    _HomeNavTab(
+    feedTabIndex: _HomeNavTab(
       semanticLabel: 'Feed',
       semanticIdentifier: 'ente.photos.tab.feed',
       outlineAsset: 'assets/icons/nav_bar/feed_outline.svg',
       filledAsset: 'assets/icons/nav_bar/feed_filled.svg',
     ),
-    _HomeNavTab(
+    searchTabIndex: _HomeNavTab(
       semanticLabel: 'Search',
       semanticIdentifier: 'ente.photos.tab.search',
       outlineAsset: 'assets/icons/nav_bar/search_outline.svg',
       filledAsset: 'assets/icons/nav_bar/search_filled.svg',
     ),
-  ];
+    dcimTabIndex: _HomeNavTab(
+      semanticLabel: 'Camera',
+      semanticIdentifier: 'ente.photos.tab.dcim',
+      outlineAsset: 'assets/icons/nav_bar/camera_outline.svg',
+      filledAsset: 'assets/icons/nav_bar/camera_filled.svg',
+    ),
+  };
 
   final int selectedIndex;
   final bool showFeed;
@@ -216,7 +222,7 @@ class _HomeNavBar extends StatelessWidget {
       onTabChange: (index) => onTabChange(tabIndices[index]),
       tabs: List.generate(tabIndices.length, (index) {
         final tabIndex = tabIndices[index];
-        final tab = _tabs[tabIndex];
+        final tab = _tabs[tabIndex]!;
         return GButton(
           margin: EdgeInsets.only(
             left: index == 0 ? Spacing.lg : _homeNavItemSpacing,

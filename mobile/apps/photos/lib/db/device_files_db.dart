@@ -366,6 +366,54 @@ extension DeviceFiles on FilesDB {
     return FileLoadResult(dedupe, files.length == limit);
   }
 
+  Future<FileLoadResult> getFilesInDevicePaths(
+    Set<String> pathIDs,
+    int? ownerID,
+    int startTime,
+    int endTime, {
+    int? limit,
+    bool? asc,
+  }) async {
+    if (pathIDs.isEmpty) {
+      return FileLoadResult([], false);
+    }
+    final db = await sqliteAsyncDB;
+    final order = (asc ?? false ? 'ASC' : 'DESC');
+    final placeholders = List.filled(pathIDs.length, '?').join(',');
+    final String rawQuery =
+        '''
+    SELECT *
+          FROM ${FilesDB.filesTable}
+          WHERE ${FilesDB.columnLocalID} IS NOT NULL AND
+          ${FilesDB.columnCreationTime} >= ? AND
+          ${FilesDB.columnCreationTime} <= ? AND
+          (${FilesDB.columnOwnerID} IS NULL OR ${FilesDB.columnOwnerID} = ?) AND
+          ${FilesDB.columnLocalID} IN
+          (SELECT id FROM device_files WHERE path_id IN ($placeholders))
+          ORDER BY ${FilesDB.columnCreationTime} $order , ${FilesDB.columnModificationTime} $order
+         ''' +
+        (limit != null ? ' limit $limit;' : ';');
+    final results = await db.getAll(rawQuery, [
+      startTime,
+      endTime,
+      ownerID,
+      ...pathIDs,
+    ]);
+    final files = convertToFiles(results);
+    final dedupe = deduplicateByLocalID(files);
+    return FileLoadResult(dedupe, files.length == limit);
+  }
+
+  Future<Map<String, String>> getSampleLocalIDPerDevicePath() async {
+    final db = await sqliteAsyncDB;
+    final rows = await db.getAll(
+      'SELECT path_id, MIN(id) AS id FROM device_files GROUP BY path_id',
+    );
+    return {
+      for (final row in rows) row['path_id'] as String: row['id'] as String,
+    };
+  }
+
   Future<FreeableFileIDs> getFreeableFileIDsForDeviceCollection(
     String pathID,
     int ownerID, {

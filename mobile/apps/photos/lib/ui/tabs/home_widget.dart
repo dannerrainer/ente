@@ -63,6 +63,7 @@ import "package:photos/ui/extents_page_view.dart";
 import "package:photos/ui/home/christmas/christmas_pull_animation.dart";
 import "package:photos/ui/home/christmas/christmas_utils.dart";
 import "package:photos/ui/home/christmas/snow_fall_overlay.dart";
+import "package:photos/ui/home/dcim_gallery_widget.dart";
 import "package:photos/ui/home/gallery_download_banner.dart";
 import "package:photos/ui/home/grant_permissions_widget.dart";
 import "package:photos/ui/home/header_widget.dart";
@@ -105,8 +106,10 @@ class _HomeWidgetState extends State<HomeWidget> {
   final _hasSelectedFilesNotifier = ValueNotifier<bool>(false);
 
   final PageController _pageController = PageController();
-  int _selectedTabIndex = 0;
-  final ValueNotifier<int> _selectedTabIndexNotifier = ValueNotifier<int>(0);
+  int _selectedTabIndex = defaultTabIndex;
+  final ValueNotifier<int> _selectedTabIndexNotifier = ValueNotifier<int>(
+    defaultTabIndex,
+  );
   final ValueNotifier<double> _christmasPullOffsetNotifier =
       ValueNotifier<double>(0);
   final ValueNotifier<bool> _christmasPullReleasedNotifier =
@@ -249,9 +252,9 @@ class _HomeWidgetState extends State<HomeWidget> {
       await _autoLogoutAlert();
     });
     _loggedOutEvent = Bus.instance.on<UserLoggedOutEvent>().listen((event) {
-      _logger.info('logged out, selectTab index to 0');
-      _selectedTabIndex = 0;
-      _selectedTabIndexNotifier.value = 0;
+      _logger.info('logged out, selectTab index to $defaultTabIndex');
+      _selectedTabIndex = defaultTabIndex;
+      _selectedTabIndexNotifier.value = defaultTabIndex;
       isOnSearchTabNotifier.value = false;
       _startWithoutAccount = false;
       if (mounted) {
@@ -271,7 +274,7 @@ class _HomeWidgetState extends State<HomeWidget> {
           if (mounted) {
             final selectedTabIndex = _tabIndices.contains(_selectedTabIndex)
                 ? _selectedTabIndex
-                : 0;
+                : defaultTabIndex;
             setState(() {});
             SchedulerBinding.instance.addPostFrameCallback((_) {
               if (!mounted) return;
@@ -894,21 +897,26 @@ class _HomeWidgetState extends State<HomeWidget> {
             });
             return;
           }
-          if (_selectedTabIndex == 0) {
-            if (_selectedFiles.files.isNotEmpty) {
-              _selectedFiles.clearAll();
-              return;
-            }
-            if (_isDrawerOpen()) {
-              Navigator.pop(context);
-            } else if (Platform.isAndroid && action == IntentAction.main) {
+          final isGalleryTab =
+              _selectedTabIndex == homeTabIndex ||
+              _selectedTabIndex == dcimTabIndex;
+          if (isGalleryTab && _selectedFiles.files.isNotEmpty) {
+            _selectedFiles.clearAll();
+            return;
+          }
+          if (_isDrawerOpen()) {
+            Navigator.pop(context);
+            return;
+          }
+          if (_selectedTabIndex == defaultTabIndex) {
+            if (Platform.isAndroid && action == IntentAction.main) {
               unawaited(MoveToBackground.moveTaskToBack());
             } else {
               Navigator.pop(context);
             }
             return;
           }
-          if (_selectedTabIndex == 1) {
+          if (_selectedTabIndex == albumsTabIndex) {
             if (_selectedAlbums.albums.isNotEmpty) {
               _selectedAlbums.clearAll();
               return;
@@ -928,7 +936,7 @@ class _HomeWidgetState extends State<HomeWidget> {
             }
           }
           Bus.instance.fire(
-            TabChangedEvent(0, TabChangedEventSource.backButton),
+            TabChangedEvent(defaultTabIndex, TabChangedEventSource.backButton),
           );
         },
         child: Scaffold(
@@ -1129,13 +1137,23 @@ class _HomeWidgetState extends State<HomeWidget> {
                           ? const NeverScrollableScrollPhysics()
                           : const NoLeftBounceScrollPhysics(),
                       children: [
-                        _buildTabHeroMode(0, selectedTabIndex, child!),
+                        if (showDcimTab)
+                          _buildTabHeroMode(
+                            dcimTabIndex,
+                            selectedTabIndex,
+                            DcimGalleryWidget(selectedFiles: _selectedFiles),
+                          ),
                         _buildTabHeroMode(
-                          1,
+                          homeTabIndex,
+                          selectedTabIndex,
+                          child!,
+                        ),
+                        _buildTabHeroMode(
+                          albumsTabIndex,
                           selectedTabIndex,
                           AlbumsTab(
                             selectedAlbums: _selectedAlbums,
-                            isActive: selectedTabIndex == 1,
+                            isActive: selectedTabIndex == albumsTabIndex,
                             isSearchActiveNotifier:
                                 _isAlbumsSearchActiveNotifier,
                             shouldConsumeBackNotifier:
@@ -1143,9 +1161,13 @@ class _HomeWidgetState extends State<HomeWidget> {
                           ),
                         ),
                         if (!localGalleryMode)
-                          _buildTabHeroMode(2, selectedTabIndex, _feedTab),
+                          _buildTabHeroMode(
+                            feedTabIndex,
+                            selectedTabIndex,
+                            _feedTab,
+                          ),
                         _buildTabHeroMode(
-                          3,
+                          searchTabIndex,
                           selectedTabIndex,
                           SearchTab(
                             shouldConsumeBackNotifier:
