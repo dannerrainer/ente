@@ -11,16 +11,19 @@ import "package:photos/models/file_load_result.dart";
 import "package:photos/models/gallery_type.dart";
 import "package:photos/models/selected_files.dart";
 import "package:photos/services/dcim_folders_service.dart";
+import "package:photos/theme/ente_theme.dart";
 import "package:photos/ui/collections/device/move_to_dcim_album.dart";
 import "package:photos/ui/components/bottom_action_bar/selection_action_sheet.dart";
 import "package:photos/ui/home/header_widget.dart";
+import "package:photos/ui/home/home_gallery_widget.dart";
 import "package:photos/ui/viewer/actions/file_selection_overlay_bar.dart";
 import "package:photos/ui/viewer/gallery/gallery.dart";
 import "package:photos/ui/viewer/gallery/state/gallery_boundaries_provider.dart";
 import "package:photos/ui/viewer/gallery/state/gallery_files_inherited_widget.dart";
 import "package:photos/ui/viewer/gallery/state/selection_state.dart";
 
-/// Shows all device photos that are stored below the DCIM folder.
+/// Shows all device photos that are stored below the DCIM folder. The title
+/// switches to all photos, as the Home tab shows them.
 class DcimGalleryWidget extends StatefulWidget {
   final SelectedFiles selectedFiles;
 
@@ -31,7 +34,30 @@ class DcimGalleryWidget extends StatefulWidget {
 }
 
 class _DcimGalleryWidgetState extends State<DcimGalleryWidget> {
-  late final Future<bool> _canMove = canMoveToDcimAlbum();
+  final _dcimGalleryKey = GlobalKey<GalleryState>();
+  final _allGalleryKey = GlobalKey<GalleryState>();
+  bool _canMove = false;
+  bool _showAll = false;
+  int? _dateToJumpTo;
+
+  @override
+  void initState() {
+    super.initState();
+    canMoveToDcimAlbum().then((canMove) {
+      if (mounted) setState(() => _canMove = canMove);
+    });
+  }
+
+  void _setShowAll(bool showAll) {
+    if (showAll == _showAll) return;
+    final currentGallery = _showAll ? _allGalleryKey : _dcimGalleryKey;
+    final topDate = currentGallery.currentState?.topVisibleCreationTime();
+    widget.selectedFiles.clearAll();
+    setState(() {
+      _showAll = showAll;
+      _dateToJumpTo = topDate;
+    });
+  }
 
   Future<FileLoadResult> _loadFiles(
     int creationStartTime,
@@ -50,9 +76,35 @@ class _DcimGalleryWidgetState extends State<DcimGalleryWidget> {
     );
   }
 
+  List<SelectionSheetAction> _selectionActions(BuildContext context) => [
+    if (_canMove)
+      SelectionSheetAction(
+        hugeIcon: HugeIcons.strokeRoundedFolderTransfer,
+        labelText: context.strings.moveToAlbum,
+        onTap: () => showMoveToDcimAlbumSheet(
+          context,
+          widget.selectedFiles,
+          offerCopy: _showAll,
+        ),
+      ),
+  ];
+
   @override
   Widget build(BuildContext context) {
+    final title = _GalleryModeTitle(showAll: _showAll, onChanged: _setShowAll);
+    if (_showAll) {
+      return HomeGalleryWidget(
+        galleryKey: _allGalleryKey,
+        dateToJumpTo: _dateToJumpTo,
+        header: HeaderWidget(title: title),
+        footer: const SizedBox(height: 160),
+        selectedFiles: widget.selectedFiles,
+        extraSelectionActions: _selectionActions(context),
+      );
+    }
     final gallery = Gallery(
+      key: _dcimGalleryKey,
+      dateToJumpTo: _dateToJumpTo,
       asyncLoader: _loadFiles,
       reloadEvent: Bus.instance.on<LocalPhotosUpdatedEvent>(),
       removalEventTypes: const {
@@ -62,7 +114,7 @@ class _DcimGalleryWidgetState extends State<DcimGalleryWidget> {
       },
       tagPrefix: "dcim_gallery",
       selectedFiles: widget.selectedFiles,
-      header: const HeaderWidget(showGetStartedBanner: false, title: "DCIM"),
+      header: HeaderWidget(showGetStartedBanner: false, title: title),
       footer: const SizedBox(height: 160),
       galleryType: GalleryType.homepage,
     );
@@ -74,27 +126,43 @@ class _DcimGalleryWidgetState extends State<DcimGalleryWidget> {
             alignment: Alignment.bottomCenter,
             children: [
               gallery,
-              FutureBuilder<bool>(
-                future: _canMove,
-                builder: (context, snapshot) => FileSelectionOverlayBar(
-                  GalleryType.homepage,
-                  widget.selectedFiles,
-                  extraActions: [
-                    if (snapshot.data ?? false)
-                      SelectionSheetAction(
-                        hugeIcon: HugeIcons.strokeRoundedFolderTransfer,
-                        labelText: context.strings.moveToAlbum,
-                        onTap: () => showMoveToDcimAlbumSheet(
-                          context,
-                          widget.selectedFiles,
-                        ),
-                      ),
-                  ],
-                ),
+              FileSelectionOverlayBar(
+                GalleryType.homepage,
+                widget.selectedFiles,
+                extraActions: _selectionActions(context),
               ),
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _GalleryModeTitle extends StatelessWidget {
+  final bool showAll;
+  final ValueChanged<bool> onChanged;
+
+  const _GalleryModeTitle({required this.showAll, required this.onChanged});
+
+  static String _label(bool showAll) => showAll ? "All" : "DCIM";
+
+  @override
+  Widget build(BuildContext context) {
+    return PopupMenuButton<bool>(
+      initialValue: showAll,
+      onSelected: onChanged,
+      position: PopupMenuPosition.under,
+      itemBuilder: (_) => [
+        for (final value in [false, true])
+          PopupMenuItem(value: value, child: Text(_label(value))),
+      ],
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(_label(showAll), style: getEnteTextTheme(context).largeBold),
+          const Icon(Icons.arrow_drop_down),
+        ],
       ),
     );
   }

@@ -19,6 +19,7 @@ import "package:photos/service_locator.dart";
 import 'package:photos/services/collections_service.dart';
 import "package:photos/services/filter/db_filters.dart";
 import "package:photos/services/sync/sync_service.dart";
+import "package:photos/ui/components/bottom_action_bar/selection_action_sheet.dart";
 import 'package:photos/ui/viewer/actions/file_selection_overlay_bar.dart';
 import "package:photos/ui/viewer/gallery/component/group/type.dart";
 import 'package:photos/ui/viewer/gallery/gallery.dart';
@@ -31,12 +32,18 @@ class HomeGalleryWidget extends StatefulWidget {
   final Widget? footer;
   final SelectedFiles selectedFiles;
   final GroupType? groupType;
+  final GlobalKey<GalleryState>? galleryKey;
+  final int? dateToJumpTo;
+  final List<SelectionSheetAction> extraSelectionActions;
 
   const HomeGalleryWidget({
     super.key,
     this.header,
     this.footer,
     this.groupType,
+    this.galleryKey,
+    this.dateToJumpTo,
+    this.extraSelectionActions = const [],
     required this.selectedFiles,
   });
 
@@ -132,6 +139,8 @@ class _HomeGalleryWidgetState extends State<HomeGalleryWidget> {
   Widget build(BuildContext context) {
     final largeBackupSession = SyncService.instance.largeBackupSessionTracker;
     final gallery = Gallery(
+      key: widget.galleryKey,
+      dateToJumpTo: widget.dateToJumpTo,
       asyncLoader: (creationStartTime, creationEndTime, {limit, asc}) async {
         final ownerID = Configuration.instance.getUserIDV2();
         final hasSelectedAllForBackup =
@@ -198,6 +207,7 @@ class _HomeGalleryWidgetState extends State<HomeGalleryWidget> {
               FileSelectionOverlayBar(
                 GalleryType.homepage,
                 widget.selectedFiles,
+                extraActions: widget.extraSelectionActions,
               ),
             ],
           ),

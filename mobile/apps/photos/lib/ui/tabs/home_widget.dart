@@ -1133,14 +1133,8 @@ class _HomeWidgetState extends State<HomeWidget> {
                           ? const NeverScrollableScrollPhysics()
                           : const NoLeftBounceScrollPhysics(),
                       children: [
-                        if (showDcimTab)
-                          _buildTabHeroMode(
-                            dcimTabIndex,
-                            selectedTabIndex,
-                            DcimGalleryWidget(selectedFiles: _selectedFiles),
-                          ),
                         _buildTabHeroMode(
-                          homeTabIndex,
+                          defaultTabIndex,
                           selectedTabIndex,
                           child!,
                         ),
@@ -1208,11 +1202,13 @@ class _HomeWidgetState extends State<HomeWidget> {
                   }
                   return false;
                 },
-                child: HomeGalleryWidget(
-                  header: const HeaderWidget(),
-                  footer: const SizedBox(height: 160),
-                  selectedFiles: _selectedFiles,
-                ),
+                child: showDcimTab
+                    ? DcimGalleryWidget(selectedFiles: _selectedFiles)
+                    : HomeGalleryWidget(
+                        header: const HeaderWidget(),
+                        footer: const SizedBox(height: 160),
+                        selectedFiles: _selectedFiles,
+                      ),
               ),
             );
           },
