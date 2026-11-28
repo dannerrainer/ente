@@ -123,7 +123,8 @@ class _FavoriteWidgetState extends State<FavoriteWidget>
   @override
   void didUpdateWidget(covariant FavoriteWidget oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.file.uploadedFileID != widget.file.uploadedFileID) {
+    if (oldWidget.file.uploadedFileID != widget.file.uploadedFileID ||
+        oldWidget.file.localID != widget.file.localID) {
       _fileVersion++;
       _isUpdating = false;
       _isFavorite = null;

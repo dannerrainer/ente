@@ -26,6 +26,7 @@ import "package:photos/ui/collections/album/new_list_item.dart";
 import "package:photos/ui/collections/album/new_row_item.dart";
 import "package:photos/ui/collections/device/device_folder_list_item.dart";
 import "package:photos/ui/collections/device/device_folder_row_item.dart";
+import "package:photos/ui/collections/device/local_favourites_album.dart";
 import "package:photos/ui/collections/device/move_to_dcim_album.dart";
 import 'package:photos/ui/components/searchable_appbar.dart';
 import "package:photos/ui/notification/toast.dart";
@@ -172,6 +173,8 @@ class _DeviceFolderVerticalGridViewBodyState
       final dcimAlbumPaths = await DcimFoldersService.instance.dcimAlbumPaths();
       _cachedDcimAlbumPathIDs = dcimAlbumPaths.keys.toSet();
     }
+    final favourites = await loadLocalFavouritesCollection();
+    if (favourites != null) deviceCollections.add(favourites);
     _cachedDeviceCollections = deviceCollections;
     _cachedUserID = userID;
     return deviceCollections;
@@ -226,6 +229,7 @@ class _DeviceFolderVerticalGridViewBodyState
             widget.sortKey,
             widget.sortDirection,
           );
+          moveLocalFavouritesFirst(deviceCollections);
 
           if (deviceCollections.isEmpty) {
             if (widget.emptyStateSliver != null) {
@@ -292,7 +296,8 @@ class _DeviceFolderVerticalGridViewBodyState
     for (final deviceCollection in deviceCollections) {
       if (hiddenIDs.contains(deviceCollection.id)) {
         hiddenFolders.add(deviceCollection);
-      } else if (_cachedDcimAlbumPathIDs.contains(deviceCollection.id)) {
+      } else if (_cachedDcimAlbumPathIDs.contains(deviceCollection.id) ||
+          isLocalFavouritesCollection(deviceCollection)) {
         albums.add(deviceCollection);
       } else {
         otherFolders.add(deviceCollection);
@@ -356,7 +361,10 @@ class _DeviceFolderVerticalGridViewBodyState
   void Function(BuildContext context)? _onLongPressFor(
     DeviceCollection deviceCollection,
   ) {
-    if (!widget.showDcimSections) return null;
+    if (!widget.showDcimSections ||
+        isLocalFavouritesCollection(deviceCollection)) {
+      return null;
+    }
     return (itemContext) =>
         _showFolderVisibilityMenu(itemContext, deviceCollection);
   }
