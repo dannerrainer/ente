@@ -41,6 +41,7 @@ class MapScreen extends StatefulWidget {
 
 class _MapScreenState extends State<MapScreen> {
   List<ImageMarker> imageMarkers = [];
+  List<LatLng> heatmapPoints = const [];
   List<EnteFile> allImages = [];
   StreamController<List<EnteFile>> visibleImages =
       StreamController<List<EnteFile>>.broadcast();
@@ -110,11 +111,15 @@ class _MapScreenState extends State<MapScreen> {
       setState(() {
         hasLocationData = false;
         imageMarkers = [];
+        heatmapPoints = const [];
         isLoading = false;
       });
       return;
     }
 
+    heatmapPoints = mapPoints
+        .map((point) => LatLng(point.latitude, point.longitude))
+        .toList(growable: false);
     center =
         widget.center ??
         LatLng(
@@ -406,6 +411,7 @@ class _MapScreenState extends State<MapScreen> {
                         : MapView(
                             controller: mapController,
                             imageMarkers: imageMarkers,
+                            heatmapPoints: heatmapPoints,
                             updateViewport: _updateViewport,
                             center: initialCenter,
                             initialZoom: widget.initialZoom,
