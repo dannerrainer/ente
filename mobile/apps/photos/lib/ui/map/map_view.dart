@@ -13,6 +13,7 @@ import "package:photos/ui/map/map_controls.dart";
 import "package:photos/ui/map/map_footer_blend.dart";
 import "package:photos/ui/map/map_marker.dart";
 import "package:photos/ui/map/map_photo_focus.dart";
+import "package:photos/ui/map/photo_heatmap_layer.dart";
 import "package:photos/ui/map/tile/layers.dart";
 import "package:url_launcher/url_launcher.dart";
 
@@ -49,6 +50,8 @@ class _ExploreMapCrs extends Epsg3857 {
 
 class MapView extends StatefulWidget {
   final List<ImageMarker> imageMarkers;
+  final List<LatLng>? heatmapPoints;
+  final VoidCallback? onToggleHeatmap;
   final void Function(MapCamera camera) updateViewport;
   final MapController controller;
   final LatLng center;
@@ -80,6 +83,8 @@ class MapView extends StatefulWidget {
     required this.minZoom,
     required this.maxZoom,
     required this.initialZoom,
+    this.heatmapPoints,
+    this.onToggleHeatmap,
     this.mapAttributionOptions = const MapAttributionOptions(),
     this.markerSize = MapView.defaultMarkerSize,
     this.onTap,
@@ -190,10 +195,7 @@ class _MapViewState extends State<MapView> {
       ),
       children: [
         OSMTileLayer(dark: dark),
-        ValueListenableBuilder<ImageMarker?>(
-          valueListenable: _focused,
-          builder: (_, _, _) => MarkerLayer(markers: _markers),
-        ),
+        _buildPhotoLayer(),
         if (!widget.showControls)
           OSMTileAttributes(options: widget.mapAttributionOptions),
       ],
@@ -220,6 +222,8 @@ class _MapViewState extends State<MapView> {
             left: 0,
             right: 0,
             child: MapTopControls(
+              showsHeatmap: widget.heatmapPoints != null,
+              onToggleHeatmap: widget.onToggleHeatmap,
               onOpenExternal: () {
                 final center = widget.controller.camera.center;
                 _launchCoordinates(center.latitude, center.longitude);
@@ -301,6 +305,21 @@ class _MapViewState extends State<MapView> {
                     ? null
                     : _focus!.nearest(camera, _focused.value?.imageFile))
           : null,
+    );
+  }
+
+  Widget _buildPhotoLayer() {
+    final heatmapPoints = widget.heatmapPoints;
+    if (heatmapPoints == null) {
+      return ValueListenableBuilder<ImageMarker?>(
+        valueListenable: _focused,
+        builder: (_, _, _) => MarkerLayer(markers: _markers),
+      );
+    }
+    if (heatmapPoints.isEmpty) return const SizedBox.shrink();
+    return PhotoHeatmapLayer(
+      key: ObjectKey(heatmapPoints),
+      points: heatmapPoints,
     );
   }
 

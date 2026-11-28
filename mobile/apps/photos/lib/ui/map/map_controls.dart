@@ -11,9 +11,16 @@ import "package:material_ui/material_ui.dart";
 import "package:photos/ui/map/map_button.dart";
 
 class MapTopControls extends StatelessWidget {
-  const MapTopControls({this.onOpenExternal, super.key});
+  const MapTopControls({
+    this.onOpenExternal,
+    this.showsHeatmap = false,
+    this.onToggleHeatmap,
+    super.key,
+  });
 
   final VoidCallback? onOpenExternal;
+  final bool showsHeatmap;
+  final VoidCallback? onToggleHeatmap;
 
   @override
   Widget build(BuildContext context) {
@@ -31,6 +38,16 @@ class MapTopControls extends StatelessWidget {
               icon: Icons.arrow_back,
             ),
             const Spacer(),
+            if (onToggleHeatmap != null)
+              MapButton(
+                heroTag: "toggle-heatmap",
+                outlined: true,
+                tooltip: showsHeatmap ? "Show photos" : "Show heatmap",
+                onPressed: onToggleHeatmap!,
+                icon: showsHeatmap
+                    ? Icons.photo_library_outlined
+                    : Icons.blur_on,
+              ),
             if (onOpenExternal != null)
               MapButton(
                 heroTag: "open-map",

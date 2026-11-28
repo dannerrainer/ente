@@ -24,6 +24,7 @@ import "package:photos/models/metadata/file_magic.dart" show editTimeKey;
 import "package:photos/models/selected_files.dart";
 import "package:photos/services/filter/db_filters.dart";
 import "package:photos/services/search_service.dart";
+import "package:photos/settings/map_settings.dart";
 import "package:photos/src/rust/api/location_api.dart" show LocationCoordinate;
 import "package:photos/src/rust/api/map_cluster_api.dart";
 import "package:photos/theme/ente_theme.dart";
@@ -70,6 +71,8 @@ class _MapScreenState extends State<MapScreen>
     duration: Motion.slow,
   );
   List<ImageMarker> imageMarkers = [];
+  List<LatLng> heatmapPoints = const [];
+  bool _showHeatmap = mapSettings.showHeatmap;
   List<EnteFile> allImages = [];
   final visibleImages = ValueNotifier<List<EnteFile>?>(null);
   final mapController = MapController();
@@ -238,11 +241,15 @@ class _MapScreenState extends State<MapScreen>
       visibleImages.value = [];
       setState(() {
         hasLocationData = false;
+        heatmapPoints = const [];
         isLoading = false;
       });
       return;
     }
 
+    heatmapPoints = mapPoints.all
+        .map((point) => LatLng(point.latitude, point.longitude))
+        .toList(growable: false);
     center =
         previousCenter ??
         LatLng(
@@ -635,6 +642,11 @@ class _MapScreenState extends State<MapScreen>
     }
   }
 
+  void _toggleHeatmap() {
+    setState(() => _showHeatmap = !_showHeatmap);
+    unawaited(mapSettings.setShowHeatmap(_showHeatmap));
+  }
+
   void _onMapGesture() {
     if (_clusterFlight.isAnimating) {
       _clusterFlight.stop();
@@ -921,6 +933,10 @@ class _MapScreenState extends State<MapScreen>
                                       _galleryMapHeight +
                                       MapFooterBlend.overlap,
                                   imageMarkers: imageMarkers,
+                                  heatmapPoints: _showHeatmap
+                                      ? heatmapPoints
+                                      : null,
+                                  onToggleHeatmap: _toggleHeatmap,
                                   updateViewport: _updateViewport,
                                   center: initialCenter,
                                   initialZoom: widget.initialZoom,
