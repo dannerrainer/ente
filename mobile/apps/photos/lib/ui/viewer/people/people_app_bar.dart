@@ -276,8 +276,7 @@ class _AppBarWidgetState extends State<PeopleAppBar> {
     final bool hideFromMemories = person.data.hideFromMemories;
     final bool hasAssignedCluster = person.data.assigned.isNotEmpty;
     final List<Widget> actions = <Widget>[];
-    if (widget.selectedFiles.files.isNotEmpty ||
-        !Configuration.instance.hasConfiguredAccount()) {
+    if (widget.selectedFiles.files.isNotEmpty) {
       return actions;
     }
 

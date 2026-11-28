@@ -52,6 +52,7 @@ import "package:photos/services/contacts/direct_contact_users.dart";
 import "package:photos/services/date_parse_service.dart";
 import "package:photos/services/filter/db_filters.dart";
 import "package:photos/services/location_service.dart";
+import "package:photos/services/machine_learning/face_ml/person/local_gallery_person_mode.dart";
 import "package:photos/services/machine_learning/face_ml/person/person_service.dart";
 import 'package:photos/services/machine_learning/semantic_search/semantic_search_service.dart';
 import "package:photos/services/memories_cache_service.dart";
@@ -78,7 +79,7 @@ class SearchService {
   final _logger = Logger((SearchService).toString());
   final _collectionService = CollectionsService.instance;
   static const _maximumResultsLimit = 20;
-  late final mlDataDB = MLDataDB.instance;
+  MLDataDB get mlDataDB => personMLDataDB;
   StreamSubscription<LocalPhotosUpdatedEvent>? _localPhotosUpdatedSubscription;
 
   SearchService._privateConstructor();
@@ -348,6 +349,10 @@ class SearchService {
   }
 
   Future<Map<int, EnteFile>> _getFilesByUploadedID() {
+    if (isLocalGalleryMode) {
+      // Local int IDs appear during indexing, without a local photo change.
+      return filesByMlFileIdForMode();
+    }
     return _cachedFilesByUploadedID ??= getAllFilesForSearch().then((files) {
       final filesByUploadedID = <int, EnteFile>{};
       for (final file in files) {
@@ -1241,12 +1246,12 @@ class SearchService {
         .getFileIdToClusterIDSet(personID);
     _logger.info('faceDbDone getClusterFilesForPersonID $personID');
     final Map<String, List<EnteFile>> clusterIDToFiles = {};
-    final allFiles = await getAllFilesForSearch();
-    for (final f in allFiles) {
-      if (!fileIdToClusterID.containsKey(f.uploadedFileID ?? -1)) {
+    final filesByID = await _getFilesByUploadedID();
+    for (final MapEntry(key: fileID, value: f) in filesByID.entries) {
+      if (!fileIdToClusterID.containsKey(fileID)) {
         continue;
       }
-      final cluserIds = fileIdToClusterID[f.uploadedFileID ?? -1]!;
+      final cluserIds = fileIdToClusterID[fileID]!;
       for (final cluster in cluserIds) {
         if (clusterIDToFiles.containsKey(cluster)) {
           clusterIDToFiles[cluster]!.add(f);
@@ -1312,7 +1317,8 @@ class SearchService {
     String coverHeroTagPrefix = "people_search",
   }) async {
     try {
-      if (isLocalGalleryMode) {
+      if (isLocalGalleryMode) minClusterSize = min(minClusterSize, 1);
+      if (isLocalGalleryMode && localGalleryHasNoPersons) {
         final effectiveMinClusterSize = minClusterSize > 1 ? 1 : minClusterSize;
         if (showIgnoredOnly) {
           return [];

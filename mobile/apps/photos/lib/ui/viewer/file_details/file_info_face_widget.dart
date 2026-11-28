@@ -85,7 +85,7 @@ class _FileInfoFaceWidgetState extends State<FileInfoFaceWidget> {
                   : isEditMode
                   ? hasPerson
                         ? _onMinusIconTap
-                        : (isLocalGalleryMode ? null : _onPlusIconTap)
+                        : _onPlusIconTap
                   : _routeToPersonOrClusterPage,
               onLongPress: isEditMode && !isSelectionMode && !hasPerson
                   ? widget.onLongPressSelected
@@ -208,7 +208,7 @@ class _FileInfoFaceWidgetState extends State<FileInfoFaceWidget> {
     final mlDataDB = isLocalGalleryMode
         ? MLDataDB.localGalleryInstance
         : MLDataDB.instance;
-    if (!isLocalGalleryMode && widget.person != null) {
+    if (widget.person != null) {
       await Navigator.of(context).push(
         MaterialPageRoute(
           builder: (context) =>
@@ -262,16 +262,9 @@ class _FileInfoFaceWidgetState extends State<FileInfoFaceWidget> {
       if (!mounted) return;
       await Navigator.of(context).push(
         MaterialPageRoute(
-          builder: (context) => ClusterPage(
-            clusterFiles,
-            clusterID: clusterID,
-            showNamingBanner: !isLocalGalleryMode,
-          ),
+          builder: (context) => ClusterPage(clusterFiles, clusterID: clusterID),
         ),
       );
-      return;
-    }
-    if (isLocalGalleryMode) {
       return;
     }
     if (widget.face.score <= kMinimumQualityFaceScore) {

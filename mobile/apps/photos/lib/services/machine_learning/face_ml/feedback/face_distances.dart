@@ -2,6 +2,8 @@ import "package:photos/services/machine_learning/face_ml/feedback/store_face_dis
 
 abstract class FaceDistances {
   static FaceDistances get instance => StoreFaceDistances.instance;
+  static FaceDistances get localGalleryInstance =>
+      StoreFaceDistances.localGalleryInstance;
 
   Future<List<(String, double)>> suggestByMedian(
     Set<String> personClusters,

@@ -15,7 +15,7 @@ import "package:photos/models/search/generic_search_result.dart";
 import "package:photos/models/search/search_constants.dart";
 import "package:photos/service_locator.dart";
 import "package:photos/services/machine_learning/face_ml/face_filtering/face_filtering_constants.dart";
-import "package:photos/services/machine_learning/face_ml/feedback/face_distances.dart";
+import "package:photos/services/machine_learning/face_ml/person/local_gallery_person_mode.dart";
 import "package:photos/services/search_service.dart";
 import "package:photos/settings/local_settings.dart";
 import "package:photos/theme/ente_theme.dart";
@@ -631,7 +631,7 @@ class _MergeClustersToPersonPageState extends State<MergeClustersToPersonPage> {
     if (personIds.isEmpty) {
       return {};
     }
-    return FaceDistances.instance.maxSimilaritiesToPersons(
+    return faceDistancesForMode.maxSimilaritiesToPersons(
       seedClusterId,
       personIds,
     );

@@ -9,6 +9,7 @@ import "package:photos/events/people_changed_event.dart";
 import "package:photos/models/ml/face/person.dart";
 import "package:photos/models/search/search_constants.dart";
 import "package:photos/models/selected_people.dart";
+import "package:photos/service_locator.dart" show isLocalGalleryMode;
 import "package:photos/services/machine_learning/face_ml/face_filtering/face_filtering_constants.dart";
 import "package:photos/services/machine_learning/face_ml/feedback/cluster_feedback.dart";
 import "package:photos/services/machine_learning/face_ml/person/person_service.dart";
@@ -153,7 +154,7 @@ class _PeopleSelectionActionWidgetState
         final bool showShowPersonAction = onlyIgnoredPersonsSelected;
         final bool showAutoAddAction = onlyIgnoredPersonsSelected
             ? false
-            : onlyPersonSelected;
+            : onlyPersonSelected && !isLocalGalleryMode;
         final bool showPinAction = onlyIgnoredPersonsSelected
             ? false
             : onlyPersonSelected &&

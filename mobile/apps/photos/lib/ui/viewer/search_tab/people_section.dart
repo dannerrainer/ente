@@ -13,7 +13,7 @@ import "package:photos/models/search/search_constants.dart";
 import "package:photos/models/search/search_result.dart";
 import "package:photos/models/search/search_types.dart";
 import "package:photos/models/selected_people.dart";
-import "package:photos/service_locator.dart" show isLocalGalleryMode;
+import "package:photos/services/machine_learning/face_ml/person/local_gallery_person_mode.dart";
 import "package:photos/theme/ente_theme.dart";
 import "package:photos/ui/components/collection_share_badge.dart";
 import "package:photos/ui/settings/ml/machine_learning_settings_page.dart";
@@ -292,7 +292,7 @@ class PersonSearchExample extends StatelessWidget {
                 ],
               ),
               isCluster
-                  ? isLocalGalleryMode
+                  ? localGalleryHasNoPersons
                         ? const SizedBox.shrink()
                         : GestureDetector(
                             behavior: HitTestBehavior.translucent,

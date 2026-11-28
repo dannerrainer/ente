@@ -1350,7 +1350,9 @@ class _GalleryAppBarWidgetState extends State<GalleryAppBarWidget> {
           _appBarTitle,
       includeBackupExcludedFiles:
           widget.deviceCollection != null ||
-          (galleryType == GalleryType.cluster && isLocalGalleryMode),
+          ((galleryType == GalleryType.cluster ||
+                  galleryType == GalleryType.peopleTag) &&
+              isLocalGalleryMode),
     );
   }
 

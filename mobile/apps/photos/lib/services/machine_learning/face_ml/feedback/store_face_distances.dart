@@ -8,6 +8,9 @@ class StoreFaceDistances implements FaceDistances {
   StoreFaceDistances._(this._mlDataDB);
 
   static final instance = StoreFaceDistances._(MLDataDB.instance);
+  static final localGalleryInstance = StoreFaceDistances._(
+    MLDataDB.localGalleryInstance,
+  );
 
   @override
   Future<List<(String, double)>> suggestByMedian(

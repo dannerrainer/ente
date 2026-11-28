@@ -1084,17 +1084,17 @@ class MLService {
       final completed = await runFaceClusteringWithStaleRetry(
         control: control,
         syncFeedback: () async {
-          if (!isLocalGalleryMode) {
+          if (_canUsePersons) {
             _logger.info('Pulling remote feedback before actually clustering');
             await PersonService.instance.sync();
           } else {
-            _logger.info("Skipping person metadata in local gallery mode");
+            _logger.info("Skipping person metadata, person service not ready");
           }
         },
         getClusterMutationEpoch: faceClustering.getClusterMutationEpoch,
         loadRejectedClusters: () async {
           final faceIdNotToCluster = <String, List<String>>{};
-          if (!isLocalGalleryMode) {
+          if (_canUsePersons) {
             final persons = await PersonService.instance.getPersons();
             for (final person in persons) {
               if (person.data.rejectedFaceIDs.isNotEmpty) {
@@ -1134,6 +1134,8 @@ class MLService {
     }
   }
 
+  bool get _canUsePersons => !isLocalGalleryMode || PersonService.isInitialized;
+
   Future<bool> _clusterFacesByGraph({
     required MlRunControl control,
     required bool? caughtUp,
@@ -1152,7 +1154,7 @@ class MLService {
           await mlDataDB.getUnclusteredFaceCount() == 0) {
         return true;
       }
-      if (!isLocalGalleryMode) {
+      if (_canUsePersons) {
         await PersonService.instance.sync();
       }
       return await GraphFaceClustering(mlDataDB).cluster(
@@ -1160,9 +1162,9 @@ class MLService {
         caughtUp: caughtUp,
         control: control,
         loadFileIDs: () async => (await _loadFileCreationTimes()).keys,
-        loadRejectedFaces: () async => isLocalGalleryMode
-            ? const {}
-            : await PersonService.instance.getRejectedFaceIDsByPerson(),
+        loadRejectedFaces: () async => _canUsePersons
+            ? await PersonService.instance.getRejectedFaceIDsByPerson()
+            : const {},
       );
     } finally {
       if (isProcessBg) await MLDataDB.releaseVectorIndexes();
