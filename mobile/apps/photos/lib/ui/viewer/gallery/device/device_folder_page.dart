@@ -1,4 +1,5 @@
 import "package:collection/collection.dart";
+import "package:ente_components/hugeicons.dart";
 import "package:ente_pure_utils/ente_pure_utils.dart";
 import "package:ente_strings/ente_strings.dart";
 import "package:flutter/material.dart";
@@ -15,7 +16,10 @@ import "package:photos/models/file_load_result.dart";
 import "package:photos/models/gallery_type.dart";
 import "package:photos/models/selected_files.dart";
 import "package:photos/service_locator.dart";
+import "package:photos/services/dcim_folders_service.dart";
 import "package:photos/services/sync/remote_sync_service.dart";
+import "package:photos/ui/collections/device/move_to_dcim_album.dart";
+import "package:photos/ui/components/bottom_action_bar/selection_action_sheet.dart";
 import "package:photos/ui/viewer/actions/file_selection_overlay_bar.dart";
 import "package:photos/ui/viewer/gallery/device/backup_header_widget.dart";
 import "package:photos/ui/viewer/gallery/device/skipped_device_folder_page.dart";
@@ -42,12 +46,22 @@ class _DeviceFolderPageState extends State<DeviceFolderPage> {
   late bool _shouldBackup;
   EnteFile? _cover;
   int _loadGeneration = 0;
+  bool _canMove = false;
 
   @override
   void initState() {
     super.initState();
     _shouldBackup = widget.deviceCollection.shouldBackup;
     _cover = widget.deviceCollection.thumbnail;
+    _loadCanMove();
+  }
+
+  Future<void> _loadCanMove() async {
+    if (!await canMoveToDcimAlbum()) return;
+    final albumPaths = await DcimFoldersService.instance.dcimAlbumPaths();
+    if (mounted && albumPaths.containsKey(widget.deviceCollection.id)) {
+      setState(() => _canMove = true);
+    }
   }
 
   Future<FileLoadResult> _loadFiles(
@@ -132,6 +146,15 @@ class _DeviceFolderPageState extends State<DeviceFolderPage> {
                 FileSelectionOverlayBar(
                   GalleryType.localFolder,
                   _selectedFiles,
+                  extraActions: [
+                    if (_canMove)
+                      SelectionSheetAction(
+                        hugeIcon: HugeIcons.strokeRoundedFolderTransfer,
+                        labelText: l10n.moveToAlbum,
+                        onTap: () =>
+                            showMoveToDcimAlbumSheet(context, _selectedFiles),
+                      ),
+                  ],
                 ),
               ],
             ),

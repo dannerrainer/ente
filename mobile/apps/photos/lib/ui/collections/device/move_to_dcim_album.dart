@@ -7,6 +7,10 @@ import "package:flutter/material.dart";
 import "package:logging/logging.dart";
 import "package:photo_manager/photo_manager.dart";
 import "package:photos/core/constants.dart";
+import "package:photos/core/event_bus.dart";
+import "package:photos/db/device_files_db.dart";
+import "package:photos/db/files_db.dart";
+import "package:photos/events/local_photos_updated_event.dart";
 import "package:photos/models/selected_files.dart";
 import "package:photos/services/dcim_folders_service.dart";
 import "package:photos/services/sync/local_sync_service.dart";
@@ -139,13 +143,60 @@ Future<void> _moveFiles(
   }
 
   selectedFiles.clearAll();
-  // A full scan also removes the old folder of each moved file.
-  await rescanDeviceFolders(context);
+  final dialog = createProgressDialog(context, context.strings.pleaseWait);
+  await dialog.show();
+  try {
+    await _updateMovedFiles(
+      assetsToMove.map((asset) => asset.id).toSet(),
+      targetPath,
+    );
+  } catch (e, s) {
+    _logger.severe("Could not update moved files", e, s);
+  } finally {
+    await dialog.hide();
+  }
   if (!context.mounted) return;
   showShortToast(
     context,
     context.strings.movedSuccessfullyTo(albumName: albumName),
   );
+}
+
+/// Points the moved files to their new device folder. The quick local sync
+/// does not see a move, because a move keeps the file dates.
+Future<void> _updateMovedFiles(Set<String> movedIDs, String targetPath) async {
+  await LocalSyncService.instance.refreshDeviceFolders();
+  final targetPathID = await _devicePathIDOf(targetPath);
+  if (targetPathID == null) {
+    _logger.warning("No device folder for $targetPath, scanning all folders");
+    await LocalSyncService.instance.syncAll();
+    return;
+  }
+  final mapping = await FilesDB.instance.getDevicePathIDToLocalIDMap();
+  final oldMapping = {
+    for (final entry in mapping.entries)
+      if (entry.key != targetPathID)
+        entry.key: entry.value.intersection(movedIDs),
+  }..removeWhere((_, localIDs) => localIDs.isEmpty);
+  await FilesDB.instance.deletePathIDToLocalIDMapping(oldMapping);
+  await FilesDB.instance.insertPathIDToLocalIDMapping({targetPathID: movedIDs});
+  Bus.instance.fire(
+    LocalPhotosUpdatedEvent(const [], source: "moveToDcimAlbum"),
+  );
+}
+
+Future<String?> _devicePathIDOf(String relativePath) async {
+  final folderName = _normalize(relativePath).split("/").last.toLowerCase();
+  final paths = await PhotoManager.getAssetPathList(hasAll: false);
+  for (final path in paths) {
+    if (path.name.toLowerCase() != folderName) continue;
+    final firstAssets = await path.getAssetListPaged(page: 0, size: 1);
+    if (firstAssets.isNotEmpty &&
+        isSameFolder(firstAssets.first.relativePath ?? "", relativePath)) {
+      return path.id;
+    }
+  }
+  return null;
 }
 
 class _MoveTarget {
