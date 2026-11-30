@@ -37,6 +37,17 @@ void main() {
       ],
     );
 
+    final rangeRequest = await client.getUrl(Uri.parse(firstUrl));
+    rangeRequest.headers.set(HttpHeaders.rangeHeader, "bytes=1-");
+    final rangeResponse = await rangeRequest.close();
+    expect(
+      [rangeResponse.statusCode, await rangeResponse.expand((c) => c).toList()],
+      [
+        206,
+        [2, 3],
+      ],
+    );
+
     final secondUrl = server.serve(second, "image/png");
     expect((await get(secondUrl)).$2, [4, 5]);
     expect((await get(firstUrl)).$1, 404);
@@ -46,9 +57,19 @@ void main() {
     );
   });
 
-  test("casts only image types the TV can show", () {
+  test("casts only file types the TV can show", () {
     expect(castMimeType("/a/IMG_1.JPG"), "image/jpeg");
     expect(castMimeType("/a/b.webp"), "image/webp");
+    expect(castMimeType("/a/IMG_2.MOV"), "video/mp4");
     expect(castMimeType("/a/b.heic"), isNull);
+  });
+
+  test("reads the byte range of a request", () {
+    expect(parseByteRange(null, 100), isNull);
+    expect(parseByteRange("bytes=0-", 100), (start: 0, end: 99));
+    expect(parseByteRange("bytes=10-19", 100), (start: 10, end: 19));
+    expect(parseByteRange("bytes=90-200", 100), (start: 90, end: 99));
+    expect(parseByteRange("bytes=-30", 100), (start: 70, end: 99));
+    expect(() => parseByteRange("bytes=100-", 100), throwsFormatException);
   });
 }

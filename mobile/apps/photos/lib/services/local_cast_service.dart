@@ -7,7 +7,6 @@ import "package:flutter/foundation.dart";
 import "package:logging/logging.dart";
 import "package:path/path.dart" as p;
 import "package:photos/models/file/file.dart";
-import "package:photos/models/file/file_type.dart";
 import "package:photos/module/download/file.dart";
 
 const _mimeTypes = {
@@ -16,7 +15,33 @@ const _mimeTypes = {
   ".png": "image/png",
   ".webp": "image/webp",
   ".gif": "image/gif",
+  ".mp4": "video/mp4",
+  ".m4v": "video/mp4",
+  // The TV rejects "video/quicktime", but plays the H.264 or HEVC inside a .mov as MP4.
+  ".mov": "video/mp4",
+  ".webm": "video/webm",
 };
+
+/// The byte range of a "Range: bytes=..." header, or null for the full file.
+/// Throws [FormatException] for a range that is not in the file.
+({int start, int end})? parseByteRange(String? header, int length) {
+  if (header == null) return null;
+  final match = RegExp(r"^bytes=(\d*)-(\d*)$").firstMatch(header.trim());
+  if (match == null) return null;
+  final first = int.tryParse(match.group(1)!);
+  final last = int.tryParse(match.group(2)!);
+  final ({int start, int end}) range;
+  if (first == null) {
+    if (last == null || last == 0) throw const FormatException();
+    range = (start: max(0, length - last), end: length - 1);
+  } else {
+    range = (start: first, end: min(last ?? length - 1, length - 1));
+  }
+  if (range.start >= length || range.start > range.end) {
+    throw const FormatException();
+  }
+  return range;
+}
 
 String? castMimeType(String path) =>
     _mimeTypes[p.extension(path).toLowerCase()];
@@ -72,21 +97,53 @@ class CastFileServer {
           (request.method != "GET" && request.method != "HEAD")) {
         response.statusCode = HttpStatus.notFound;
       } else {
-        response.headers.contentType = ContentType.parse(current.mimeType);
-        response.contentLength = await current.file.length();
-        if (request.method == "GET") {
-          await response.addStream(current.file.openRead());
-        }
+        await _sendFile(request, current.file, current.mimeType);
       }
       await response.close();
     } catch (e) {
       _logger.info("Cast request failed", e);
     }
   }
+
+  // The TV reads videos in byte ranges, for example to find the index at the end of an MP4.
+  Future<void> _sendFile(
+    HttpRequest request,
+    File file,
+    String mimeType,
+  ) async {
+    final response = request.response;
+    final length = await file.length();
+    final ({int start, int end})? range;
+    try {
+      range = parseByteRange(
+        request.headers.value(HttpHeaders.rangeHeader),
+        length,
+      );
+    } on FormatException {
+      response.statusCode = HttpStatus.requestedRangeNotSatisfiable;
+      response.headers.set(HttpHeaders.contentRangeHeader, "bytes */$length");
+      return;
+    }
+    response.headers.contentType = ContentType.parse(mimeType);
+    response.headers.set(HttpHeaders.acceptRangesHeader, "bytes");
+    final start = range?.start ?? 0;
+    final end = range?.end ?? length - 1;
+    if (range != null) {
+      response.statusCode = HttpStatus.partialContent;
+      response.headers.set(
+        HttpHeaders.contentRangeHeader,
+        "bytes $start-$end/$length",
+      );
+    }
+    response.contentLength = end - start + 1;
+    if (request.method == "GET") {
+      await response.addStream(file.openRead(start, end + 1));
+    }
+  }
 }
 
-/// Shows the current viewer photo on a TV with the Default Media Receiver.
-/// The photo goes from the phone to the TV in the local network only.
+/// Shows the current viewer photo or video on a TV with the Default Media Receiver.
+/// The file goes from the phone to the TV in the local network only.
 class LocalCastService {
   LocalCastService._() {
     _cast.deviceName.addListener(_onDeviceNameChanged);
@@ -97,7 +154,7 @@ class LocalCastService {
   final _logger = Logger("LocalCastService");
   final _cast = MediaCastService();
   final _server = CastFileServer();
-  String? _shownTag;
+  final _shownTag = ValueNotifier<String?>(null);
   int _showRequest = 0;
   File? _iosOriginFile;
 
@@ -107,6 +164,24 @@ class LocalCastService {
   ValueListenable<String?> get deviceName => _cast.deviceName;
 
   bool get isCasting => _cast.deviceName.value != null;
+
+  /// The tag of the file that the TV shows, or null.
+  ValueListenable<String?> get shownTag => _shownTag;
+
+  void play() {
+    _logger.info("Play on the TV");
+    _cast.play();
+  }
+
+  void pause() {
+    _logger.info("Pause on the TV");
+    _cast.pause();
+  }
+
+  void seek(Duration position) {
+    _logger.info("Seek on the TV to $position");
+    _cast.seek(position);
+  }
 
   Stream<String> get loadErrors => _cast.loadErrors;
 
@@ -129,13 +204,10 @@ class LocalCastService {
 
   /// Throws [UnsupportedCastFileException] for files that the TV cannot show yet.
   Future<void> show(EnteFile file) async {
-    if (!isCasting || file.tag == _shownTag) {
+    if (!isCasting || file.tag == _shownTag.value) {
       return;
     }
     final request = ++_showRequest;
-    if (file.fileType == FileType.video) {
-      throw UnsupportedCastFileException();
-    }
     final source = await getFile(file, isOrigin: true);
     final isTemporaryCopy = Platform.isIOS && !file.isRemoteOnlyFile;
     if (request != _showRequest || !isCasting) {
@@ -151,7 +223,7 @@ class LocalCastService {
       throw UnsupportedCastFileException();
     }
     _cast.load(_server.serve(source, mimeType), mimeType);
-    _shownTag = file.tag;
+    _shownTag.value = file.tag;
     _logger.info("Cast ${file.tag} as $mimeType");
     _replaceIosOriginFile(isTemporaryCopy ? source : null);
   }
@@ -160,7 +232,7 @@ class LocalCastService {
     if (isCasting) {
       return;
     }
-    _shownTag = null;
+    _shownTag.value = null;
     _showRequest++;
     unawaited(_server.stop());
     _replaceIosOriginFile(null);
