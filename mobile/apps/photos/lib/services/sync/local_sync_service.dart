@@ -170,6 +170,8 @@ class LocalSyncService {
   Future<bool> _refreshDeviceFolderCountAndCover({bool isFirstSync = false}) =>
       _albumRefresh.request(isFirstSync: isFirstSync);
 
+  Future<bool> refreshDeviceFolders() => _refreshDeviceFolderCountAndCover();
+
   Future<bool> _refreshDeviceFolders(
     bool isFirstSync,
     void Function(String) setStage,

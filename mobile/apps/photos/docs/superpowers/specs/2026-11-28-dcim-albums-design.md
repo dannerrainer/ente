@@ -42,7 +42,7 @@ The user syncs the whole `DCIM/` folder with FolderSync. Albums must be real fol
 - **DCIM detection:** Move `_dcimPathIDs()` out of `DcimGalleryWidget` into a shared helper. The memories DCIM spec plans the same helper.
 - **Hide:** Long press on a device folder shows "Hide from Albums" or "Show in Albums". Store the hidden `path_id`s in `LocalSettings`. Hide works for folders in both sections. Nothing is hidden by default. The user hides `Camera` and other folders by hand.
 - **Create album:** A "New album" tile at the start of the "Albums" section switches to the DCIM tab and shows a toast: "Select photos, then tap Move to album". Same pattern as the existing ente create-album hint.
-- **Move:** The DCIM tab selection bar gets "Move to album" (Android 11+ only). It opens a sheet with "New album" and the DCIM albums, hidden ones included. "New album" asks for a name. Then call `moveAssetsToPath(assets, "DCIM/<name>")`. Reject an empty name and a name with `/`. A name that exists moves into that folder. After the move, refresh the device folders and the DCIM tab.
+- **Move:** The DCIM tab selection bar gets "Move to album" (Android 11+ only). It opens a sheet with "New album" and the DCIM albums, hidden ones included. "New album" asks for a name. Then call `moveAssetsToPath(assets, "DCIM/<name>")`. Reject an empty name and a name with `/`. A name that exists moves into that folder. After the move, refresh the device folders and the DCIM tab. The page of a DCIM album has the same "Move to album" action, so a photo can move back out, for example to `Camera`.
 
 ## Left to the builder
 
