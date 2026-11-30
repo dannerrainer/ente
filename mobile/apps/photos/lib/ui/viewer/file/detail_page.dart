@@ -28,6 +28,7 @@ import 'package:photos/module/download/file.dart';
 import "package:photos/module/download/thumbnail.dart";
 import "package:photos/service_locator.dart";
 import "package:photos/services/collections_service.dart";
+import "package:photos/services/local_cast_service.dart";
 import "package:photos/states/detail_page_state.dart";
 import "package:photos/theme/colors.dart";
 import "package:photos/theme/ente_theme.dart";
@@ -823,7 +824,7 @@ class _BodyState extends State<_Body> {
   bool shouldAutoPlay() {
     if (_isFirstOpened) {
       _isFirstOpened = false;
-      return true;
+      return !LocalCastService.instance.isCasting;
     }
     return false;
   }

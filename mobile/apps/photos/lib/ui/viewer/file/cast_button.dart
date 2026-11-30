@@ -20,7 +20,7 @@ bool showCastButton(EnteFile file) =>
     !file.isTrash &&
     !file.isDeviceTrash;
 
-/// Casts the viewer photo to a TV. While casting, each new [file] goes to the TV.
+/// Casts the viewer photo or video to a TV. While casting, each new [file] goes to the TV.
 class CastButton extends StatefulWidget {
   final EnteFile file;
 
@@ -38,8 +38,9 @@ class _CastButtonState extends State<CastButton> {
   @override
   void initState() {
     super.initState();
-    _loadErrorSubscription = _service.loadErrors.listen((_) {
-      if (mounted) showShortToast(context, "The TV cannot show this photo");
+    _loadErrorSubscription = _service.loadErrors.listen((error) {
+      _logger.warning("The TV cannot show ${_service.shownTag.value}: $error");
+      if (mounted) showShortToast(context, "The TV cannot show this file");
     });
     unawaited(_show());
   }

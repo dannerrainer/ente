@@ -14,6 +14,10 @@ void main() {
         "streamType": "NONE",
       },
     });
+    expect(
+      buildLoadRequest("http://x/v", "video/mp4")["media"]["streamType"],
+      "BUFFERED",
+    );
   });
 
   test("picks the phone address in the network of the TV", () {

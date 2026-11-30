@@ -30,6 +30,7 @@ import "package:photos/states/detail_page_state.dart";
 import "package:photos/theme/colors.dart";
 import "package:photos/ui/actions/file/file_actions.dart";
 import "package:photos/ui/notification/toast.dart";
+import "package:photos/ui/viewer/file/cast_video_sync.dart";
 import "package:photos/ui/viewer/file/native_video_player_controls/play_pause_button.dart";
 import "package:photos/ui/viewer/file/native_video_player_controls/seek_bar.dart";
 import "package:photos/ui/viewer/file/thumbnail_widget.dart";
@@ -84,6 +85,7 @@ class _VideoWidgetNativeState extends State<VideoWidgetNative>
   bool _isGuestView = false;
   late final StreamSubscription<GuestViewEvent> _guestViewEventSubscription;
   NativeVideoPlayerController? _controller;
+  CastVideoSync? _castSync;
   String? _filePath;
   String? duration;
   double? aspectRatio;
@@ -318,6 +320,7 @@ class _VideoWidgetNativeState extends State<VideoWidgetNative>
     _progressive = null;
     _longPressSpeedIndicatorEntry?.remove();
     widget.playbackSpeed.removeListener(_onPlaybackSpeedChanged);
+    _castSync?.dispose();
     _subscription?.cancel();
     _controller?.stop().ignore();
     _controller?.dispose();
@@ -556,6 +559,7 @@ class _VideoWidgetNativeState extends State<VideoWidgetNative>
   }
 
   void _stopPlaybackBeforeDismiss() {
+    _castSync?.dispose();
     _controller?.pause();
     _controller?.stop().ignore();
     widget.playbackCallback?.call(
@@ -574,6 +578,7 @@ class _VideoWidgetNativeState extends State<VideoWidgetNative>
       _controller = controller;
 
       _subscription = controller.events.listen(_listen);
+      _castSync = CastVideoSync(controller, widget.file, _applyVolume);
 
       _isSeeking.addListener(_seekListener);
 

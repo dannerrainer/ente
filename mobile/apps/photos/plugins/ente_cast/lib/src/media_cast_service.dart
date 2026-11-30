@@ -14,7 +14,11 @@ const mediaNamespace = "urn:x-cast:com.google.cast.media";
 Map<String, dynamic> buildLoadRequest(String url, String contentType) => {
   "type": "LOAD",
   "autoplay": true,
-  "media": {"contentId": url, "contentType": contentType, "streamType": "NONE"},
+  "media": {
+    "contentId": url,
+    "contentType": contentType,
+    "streamType": contentType.startsWith("video/") ? "BUFFERED" : "NONE",
+  },
 };
 
 /// Picks the address with the longest common prefix with [remote], which is
@@ -91,6 +95,9 @@ class MediaCastService {
   StreamSubscription<ChromecastMessage>? _messageSubscription;
   StreamSubscription<ChromecastConnectionState>? _stateSubscription;
   String? _receiverSessionID;
+  String? _loadedUrl;
+  int? _mediaSessionID;
+  final _waitingMediaCommands = <Map<String, dynamic>>[];
 
   bool get isSupported => !kIsWeb && (Platform.isAndroid || Platform.isIOS);
 
@@ -124,7 +131,7 @@ class MediaCastService {
         local;
   }
 
-  /// The message type each time the TV cannot show a file.
+  /// The message type and reason each time the TV cannot show a file.
   Stream<String> get loadErrors => _loadErrors.stream;
 
   /// Emits the found TVs each time the list changes, and closes when the
@@ -184,7 +191,34 @@ class MediaCastService {
     if (connection == null || _deviceName.value == null) {
       throw StateError("Not casting");
     }
+    _loadedUrl = url;
+    _mediaSessionID = null;
+    _waitingMediaCommands.clear();
     connection.send(mediaNamespace, buildLoadRequest(url, contentType));
+  }
+
+  void play() => _sendMediaCommand({"type": "PLAY"});
+
+  void pause() => _sendMediaCommand({"type": "PAUSE"});
+
+  void seek(Duration position) => _sendMediaCommand({
+    "type": "SEEK",
+    "currentTime": position.inMilliseconds / 1000,
+  });
+
+  // The TV reports the media session ID shortly after the load.
+  void _sendMediaCommand(Map<String, dynamic> command) {
+    final connection = _connection;
+    final mediaSessionID = _mediaSessionID;
+    if (connection == null) return;
+    if (mediaSessionID == null) {
+      _waitingMediaCommands.add(command);
+      return;
+    }
+    connection.send(mediaNamespace, {
+      ...command,
+      "mediaSessionId": mediaSessionID,
+    });
   }
 
   Future<void> stop() async {
@@ -219,11 +253,32 @@ class MediaCastService {
         type == "RECEIVER_STATUS") {
       _receiverSessionID =
           _findReceiverSessionID(message.payload) ?? _receiverSessionID;
+    } else if (message.namespace == mediaNamespace && type == "MEDIA_STATUS") {
+      _onMediaStatus(message.payload);
     } else if (message.namespace == mediaNamespace &&
         _loadErrorTypes.contains(type)) {
-      dev.log("The TV cannot show the file: $type", name: "MediaCastService");
-      _loadErrors.add(type as String);
+      final reason = message.payload["reason"];
+      final error = reason == null ? "$type" : "$type ($reason)";
+      dev.log("The TV cannot show the file: $error", name: "MediaCastService");
+      _loadErrors.add(error);
     }
+  }
+
+  void _onMediaStatus(Map<String, dynamic> payload) {
+    final statuses = payload["status"];
+    if (statuses is! List) return;
+    for (final status in statuses) {
+      if (status is! Map) continue;
+      final media = status["media"];
+      final id = status["mediaSessionId"];
+      if (id is int && media is Map && media["contentId"] == _loadedUrl) {
+        _mediaSessionID = id;
+      }
+    }
+    if (_mediaSessionID == null) return;
+    final waiting = [..._waitingMediaCommands];
+    _waitingMediaCommands.clear();
+    waiting.forEach(_sendMediaCommand);
   }
 
   String? _findReceiverSessionID(Map<String, dynamic> payload) {
@@ -249,6 +304,9 @@ class MediaCastService {
     _connection = null;
     _receiverSessionID = null;
     _deviceName.value = null;
+    _loadedUrl = null;
+    _mediaSessionID = null;
+    _waitingMediaCommands.clear();
     await _messageSubscription?.cancel();
     await _stateSubscription?.cancel();
     _messageSubscription = null;
