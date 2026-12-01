@@ -1,9 +1,46 @@
 import "dart:io";
 
+import "package:flutter/painting.dart";
 import "package:flutter_test/flutter_test.dart";
 import "package:photos/services/local_cast_service.dart";
 
 void main() {
+  test("finds the zoomed part of the photo and its JPEG size", () {
+    // A 4000x3000 photo fits as 400x300 in the middle of a 400x800 viewer.
+    const viewport = Size(400, 800);
+    const image = Size(4000, 3000);
+    final center = castRegion((
+      viewport: viewport,
+      scale: 2,
+      offset: Offset.zero,
+    ), image);
+    final topLeft = castRegion((
+      viewport: viewport,
+      scale: 4,
+      offset: const Offset(600, 600),
+    ), image);
+    expect(
+      [
+        castRegion((
+          viewport: viewport,
+          scale: 1.001,
+          offset: Offset.zero,
+        ), image),
+        center,
+        topLeft,
+        castCropSize(center!, image),
+        castCropSize(const Rect.fromLTWH(0, 0, 0.1, 0.1), image),
+      ],
+      [
+        null,
+        const Rect.fromLTRB(0.25, 0, 0.75, 1),
+        const Rect.fromLTRB(0, 0, 0.25, 0.333),
+        (720, 1080),
+        (400, 300),
+      ],
+    );
+  });
+
   test("serves only the current file at its token path", () async {
     final folder = await Directory.systemTemp.createTemp("cast_test");
     final first = File("${folder.path}/a.jpg")..writeAsBytesSync([1, 2, 3]);

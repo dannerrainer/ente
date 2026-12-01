@@ -10,6 +10,7 @@ import "package:photos/models/file/extensions/file_props.dart";
 import "package:photos/models/file/file.dart";
 import "package:photos/service_locator.dart";
 import "package:photos/services/local_cast_service.dart";
+import "package:photos/states/detail_page_state.dart";
 import "package:photos/theme/ente_theme.dart";
 import "package:photos/ui/notification/toast.dart";
 import "package:photos/utils/dialog_util.dart";
@@ -34,6 +35,8 @@ class _CastButtonState extends State<CastButton> {
   final _logger = Logger("CastButton");
   final _service = LocalCastService.instance;
   late final StreamSubscription<String> _loadErrorSubscription;
+  ValueNotifier<ZoomTransform>? _zoomNotifier;
+  Timer? _zoomTimer;
 
   @override
   void initState() {
@@ -46,6 +49,29 @@ class _CastButtonState extends State<CastButton> {
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final notifier = InheritedDetailPageState.maybeOf(
+      context,
+    )?.zoomTransformNotifier;
+    if (!identical(notifier, _zoomNotifier)) {
+      _zoomNotifier?.removeListener(_onZoomChanged);
+      _zoomNotifier = notifier?..addListener(_onZoomChanged);
+    }
+  }
+
+  // The TV loads a new image for each zoom, so wait until the gesture rests.
+  void _onZoomChanged() {
+    _zoomTimer?.cancel();
+    if (_service.isCasting) {
+      _zoomTimer = Timer(
+        const Duration(milliseconds: 300),
+        () => unawaited(_show()),
+      );
+    }
+  }
+
+  @override
   void didUpdateWidget(CastButton oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (!identical(oldWidget.file, widget.file)) {
@@ -55,6 +81,8 @@ class _CastButtonState extends State<CastButton> {
 
   @override
   void dispose() {
+    _zoomTimer?.cancel();
+    _zoomNotifier?.removeListener(_onZoomChanged);
     _loadErrorSubscription.cancel();
     super.dispose();
   }
@@ -76,10 +104,22 @@ class _CastButtonState extends State<CastButton> {
     );
   }
 
+  CastZoom? _zoom() {
+    final transform = _zoomNotifier?.value;
+    if (transform == null || transform == ZoomTransform.identity || !mounted) {
+      return null;
+    }
+    return (
+      viewport: MediaQuery.sizeOf(context),
+      scale: transform.scale,
+      offset: transform.offset,
+    );
+  }
+
   Future<void> _show() async {
     if (!_service.isCasting) return;
     try {
-      await _service.show(widget.file);
+      await _service.show(widget.file, zoom: _zoom());
     } on UnsupportedCastFileException {
       if (mounted) {
         showShortToast(context, "This file cannot be shown on the TV yet");

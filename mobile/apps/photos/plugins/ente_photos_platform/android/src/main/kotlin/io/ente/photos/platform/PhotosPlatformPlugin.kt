@@ -1,5 +1,6 @@
 package io.ente.photos.platform
 
+import io.ente.photos.platform.flutter.CastCropChannelAdapter
 import io.ente.photos.platform.flutter.CountryNamesChannelAdapter
 import io.ente.photos.platform.flutter.DeviceHealthChannelAdapter
 import io.ente.photos.platform.flutter.DeviceTrashChannelAdapter
@@ -17,6 +18,7 @@ class PhotosPlatformPlugin : FlutterPlugin, ActivityAware {
     private val localMediaAdapter = LocalMediaChannelAdapter()
     private val pipAdapter = PipChannelAdapter()
     private val processLockAdapter = ProcessLockChannelAdapter()
+    private val castCropAdapter = CastCropChannelAdapter()
     private var activityBinding: ActivityPluginBinding? = null
 
     override fun onAttachedToEngine(binding: FlutterPlugin.FlutterPluginBinding) {
@@ -26,6 +28,7 @@ class PhotosPlatformPlugin : FlutterPlugin, ActivityAware {
         localMediaAdapter.attach(binding)
         pipAdapter.attach(binding)
         processLockAdapter.attach(binding)
+        castCropAdapter.attach(binding)
     }
 
     override fun onDetachedFromEngine(binding: FlutterPlugin.FlutterPluginBinding) {
@@ -36,6 +39,7 @@ class PhotosPlatformPlugin : FlutterPlugin, ActivityAware {
         localMediaAdapter.detach()
         pipAdapter.detach()
         processLockAdapter.detach()
+        castCropAdapter.detach()
     }
 
     override fun onAttachedToActivity(binding: ActivityPluginBinding) {
