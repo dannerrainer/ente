@@ -23,6 +23,7 @@ Show the current photo from the viewer on a Google TV at full quality, without s
 - **File source**: `getFile(file, isOrigin: true)`. JPEG, PNG, WEBP and GIF go to the TV without a change. MIME type comes from the file extension.
 - **Button** (new widget in `lib/ui/viewer/file/`): added to `FileAppBar` before the favourite heart with a small hook. Tap when not casting: a sheet searches for devices and lists them. Tap when casting: a sheet with "Stop casting". The icon is filled while casting.
 - **Swipe**: when the viewer file changes and casting is active, the button sends the new photo.
+- **Zoom** (Android): 300 ms after the viewer zoom rests, the phone crops the visible part of the photo with `BitmapRegionDecoder` to a JPEG of at most 1920x1080 and sends it. The TV shows images at 1080p at most. At zoom 1x the TV gets the original again. A custom receiver with live zoom is possible, but needs a Cast developer account and a fixed receiver URL.
 - **Videos**: MP4, MOV and WEBM go to the TV without a change, as `BUFFERED` streams. The server answers `Range` requests. MOV goes as `video/mp4`, because the TV rejects `video/quicktime`. The TV plays the video, and the TV remote controls it. The phone player plays along without sound, and its play, pause and seek go to the TV. Swiping the viewer away keeps the TV playing.
 - **HEIC and other formats**: a short message "This file cannot be shown on the TV yet". A live photo sends its still image.
 - **Leaving the viewer**: the TV keeps the last photo. Casting stays active until you tap "Stop casting".
