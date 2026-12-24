@@ -16,6 +16,7 @@ class FlagService {
   static const int _cfUploadWorkerRolloutPercent = 50;
 
   static const String _userIdKey = "user_id";
+  static const String _clusteringV2Key = "ls.clustering_v2";
 
   final SharedPreferences _prefs;
   final Dio _enteDio;
@@ -130,7 +131,10 @@ class FlagService {
 
   bool get liteRtInference => internalUser;
 
-  bool get clusteringV2 => internalUser;
+  bool get clusteringV2 => _prefs.getBool(_clusteringV2Key) ?? internalUser;
+
+  Future<void> setClusteringV2(bool value) =>
+      _prefs.setBool(_clusteringV2Key, value);
 
   bool get shareOptions => internalUser;
 
