@@ -16,7 +16,6 @@ import "package:photos/models/file_load_result.dart";
 import "package:photos/models/gallery_type.dart";
 import "package:photos/models/selected_files.dart";
 import "package:photos/service_locator.dart";
-import "package:photos/services/dcim_folders_service.dart";
 import "package:photos/services/sync/remote_sync_service.dart";
 import "package:photos/ui/collections/device/move_to_dcim_album.dart";
 import "package:photos/ui/components/bottom_action_bar/selection_action_sheet.dart";
@@ -53,15 +52,9 @@ class _DeviceFolderPageState extends State<DeviceFolderPage> {
     super.initState();
     _shouldBackup = widget.deviceCollection.shouldBackup;
     _cover = widget.deviceCollection.thumbnail;
-    _loadCanMove();
-  }
-
-  Future<void> _loadCanMove() async {
-    if (!await canMoveToDcimAlbum()) return;
-    final albumPaths = await DcimFoldersService.instance.dcimAlbumPaths();
-    if (mounted && albumPaths.containsKey(widget.deviceCollection.id)) {
-      setState(() => _canMove = true);
-    }
+    canMoveToDcimAlbum().then((canMove) {
+      if (mounted) setState(() => _canMove = canMove);
+    });
   }
 
   Future<FileLoadResult> _loadFiles(
