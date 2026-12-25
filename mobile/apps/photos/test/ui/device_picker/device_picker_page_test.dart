@@ -45,6 +45,7 @@ void main() {
   late FakeDeviceLibrary library;
   late Future<List<AssetEntity>?> result;
   var firstPhotoTrashed = false;
+  var dcimHasOnePhoto = false;
   Completer<void>? pendingPickerUri;
 
   setUpAll(() async {
@@ -89,7 +90,8 @@ void main() {
               expect((args as Map)['type'], RequestType.image.value);
             }
             return switch (call.method) {
-              'requestPermissionExtend' => PermissionState.authorized.index,
+              'requestPermissionExtend' ||
+              'getPermissionState' => PermissionState.authorized.index,
               'getAssetPathList' => {
                 'data': [
                   {'id': 'recent', 'name': 'Recent', 'isAll': true},
@@ -97,6 +99,11 @@ void main() {
                 ],
               },
               'getAssetCountFromPath' => id == 'recent' ? 3 : 1,
+              'getAssetListRange'
+                  when dcimHasOnePhoto && '$args'.contains('/DCIM/') =>
+                {
+                  'data': [_assetData('2')],
+                },
               'getAssetListRange' || 'getAssetListPaged' => {
                 'data': [
                   if (id == 'recent' && !firstPhotoTrashed) _assetData('0'),
@@ -117,6 +124,7 @@ void main() {
 
   setUp(() async {
     firstPhotoTrashed = false;
+    dcimHasOnePhoto = false;
     pendingPickerUri = null;
     await localSettings.setGalleryLayoutType(GalleryLayoutType.grid);
     await localSettings.setPhotoGridSize(5);
@@ -462,6 +470,30 @@ void main() {
         },
       ),
     ]);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('the title switches the local picker from DCIM to all photos', (
+    tester,
+  ) async {
+    dcimHasOnePhoto = true;
+    await mount(
+      tester,
+      picker: const ExternalMediaPickerPage(
+        requestedType: MediaType.image,
+        allowMultiple: true,
+      ),
+    );
+    final tiles = find.byType(GalleryFileWidget);
+    expect(tiles, findsOneWidget);
+    await tester.tap(tiles);
+    await tester.tap(find.text('DCIM'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('All'));
+    await _settleImages(tester);
+    expect(tiles, findsNWidgets(3));
+    expect(find.widgetWithText(SelectionPreviewButton, '1'), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pumpAndSettle();
   });

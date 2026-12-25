@@ -51,7 +51,9 @@ import "package:photos/ui/components/selection_preview_button.dart";
 import "package:photos/ui/device_picker/device_media_library.dart";
 import "package:photos/ui/device_picker/device_picker_controller.dart";
 import "package:photos/ui/device_picker/device_picker_page.dart";
+import "package:photos/ui/home/gallery_mode_title.dart";
 import "package:photos/ui/notification/toast.dart";
+import "package:photos/ui/picker/dcim_picker_library.dart";
 import "package:photos/ui/picker/local_media_picker_search.dart";
 import "package:photos/ui/viewer/file/detail_page.dart";
 import "package:photos/ui/viewer/gallery/gallery.dart";
@@ -107,6 +109,7 @@ class ExternalMediaPickerPage extends StatelessWidget {
     );
     if (!isLocalGalleryMode) return picker();
     return DevicePickerPage(
+      library: DcimPickerLibrary(requestType: requestType),
       requestType: requestType,
       selectionLimit: allowMultiple ? null : 1,
       contentBuilder: picker,
@@ -1173,6 +1176,26 @@ class _PickerState extends State<_Picker> with WidgetsBindingObserver {
     await _finishPicker(MediaExtension().cancelResult);
   }
 
+  Widget? _galleryModeTitle() {
+    final model = widget.local?.model;
+    final library = model?.library;
+    if (library is! DcimPickerLibrary ||
+        _isBrowsingResult ||
+        _showAlbums ||
+        _query.isNotEmpty) {
+      return null;
+    }
+    return GalleryModeTitle(
+      showAll: library.showAll,
+      enabled: !_isBusy,
+      onChanged: (showAll) {
+        if (showAll == library.showAll) return;
+        library.showAll = showAll;
+        unawaited(model!.refresh());
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final local = widget.local;
@@ -1539,6 +1562,8 @@ class _PickerState extends State<_Picker> with WidgetsBindingObserver {
                 title: AnimatedBuilder(
                   animation: _selectedFiles,
                   builder: (context, _) {
+                    final modeTitle = _galleryModeTitle();
+                    if (modeTitle != null) return modeTitle;
                     final selectedCount = _selectedFiles.files.length;
                     return Text(
                       _searchResult?.name() ??

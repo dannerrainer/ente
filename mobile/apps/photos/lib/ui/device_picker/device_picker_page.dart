@@ -97,7 +97,7 @@ class _DevicePickerPageState extends State<DevicePickerPage>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _model.addListener(_onChanged);
-    if (widget.library == null) {
+    if (widget.library is PhotoManagerDeviceLibrary?) {
       PhotoManager.addChangeCallback(_onLibraryChange);
       unawaited(
         PhotoManager.startChangeNotify().catchError((Object error) {
@@ -232,7 +232,7 @@ class _DevicePickerPageState extends State<DevicePickerPage>
   void dispose() {
     _refreshTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
-    if (widget.library == null) {
+    if (widget.library is PhotoManagerDeviceLibrary?) {
       PhotoManager.removeChangeCallback(_onLibraryChange);
     }
     _model.removeListener(_onChanged);

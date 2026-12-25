@@ -220,7 +220,10 @@ class _DevicePickerGalleryState extends State<DevicePickerGallery> {
             child: Gallery(
               key: widget.model.browsingFilenameMatches
                   ? ValueKey(widget.model.album?.name)
-                  : PageStorageKey(widget.model.album?.id),
+                  : PageStorageKey((
+                      widget.model.album?.id,
+                      widget.model.album?.name,
+                    )),
               asyncLoader: (_, _, {limit, asc}) => _loadFiles(),
               reloadEvent: _reload.stream,
               reloadDebounceTime: Duration.zero,

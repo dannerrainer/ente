@@ -11,9 +11,9 @@ import "package:photos/models/file_load_result.dart";
 import "package:photos/models/gallery_type.dart";
 import "package:photos/models/selected_files.dart";
 import "package:photos/services/dcim_folders_service.dart";
-import "package:photos/theme/ente_theme.dart";
 import "package:photos/ui/collections/device/move_to_dcim_album.dart";
 import "package:photos/ui/components/bottom_action_bar/selection_action_sheet.dart";
+import "package:photos/ui/home/gallery_mode_title.dart";
 import "package:photos/ui/home/header_widget.dart";
 import "package:photos/ui/home/home_gallery_widget.dart";
 import "package:photos/ui/viewer/actions/file_selection_overlay_bar.dart";
@@ -91,7 +91,7 @@ class _DcimGalleryWidgetState extends State<DcimGalleryWidget> {
 
   @override
   Widget build(BuildContext context) {
-    final title = _GalleryModeTitle(showAll: _showAll, onChanged: _setShowAll);
+    final title = GalleryModeTitle(showAll: _showAll, onChanged: _setShowAll);
     if (_showAll) {
       return HomeGalleryWidget(
         galleryKey: _allGalleryKey,
@@ -134,35 +134,6 @@ class _DcimGalleryWidgetState extends State<DcimGalleryWidget> {
             ],
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _GalleryModeTitle extends StatelessWidget {
-  final bool showAll;
-  final ValueChanged<bool> onChanged;
-
-  const _GalleryModeTitle({required this.showAll, required this.onChanged});
-
-  static String _label(bool showAll) => showAll ? "All" : "DCIM";
-
-  @override
-  Widget build(BuildContext context) {
-    return PopupMenuButton<bool>(
-      initialValue: showAll,
-      onSelected: onChanged,
-      position: PopupMenuPosition.under,
-      itemBuilder: (_) => [
-        for (final value in [false, true])
-          PopupMenuItem(value: value, child: Text(_label(value))),
-      ],
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(_label(showAll), style: getEnteTextTheme(context).largeBold),
-          const Icon(Icons.arrow_drop_down),
-        ],
       ),
     );
   }
