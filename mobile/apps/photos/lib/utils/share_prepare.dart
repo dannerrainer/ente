@@ -543,12 +543,12 @@ Future<({List<String> paths, bool cancelled})> prepareOriginalFilesForShare(
   return session.prepareOriginalFiles(files);
 }
 
-Future<void> shareWithoutMetadata(
+Future<bool> shareWithoutMetadata(
   BuildContext context,
   List<EnteFile> files, {
   required Rect shareOriginRect,
 }) async {
-  if (files.isEmpty) return;
+  if (files.isEmpty) return false;
   final navigator = Navigator.of(context);
   await cleanupStaleShareCleanBatches();
   final Directory batchDir;
@@ -556,13 +556,13 @@ Future<void> shareWithoutMetadata(
     batchDir = await _createBatchDir();
   } catch (e, s) {
     _logger.severe("failed to create share batch directory", e, s);
-    if (!context.mounted) return;
+    if (!context.mounted) return false;
     await showGenericErrorDialog(context: context, error: e);
-    return;
+    return false;
   }
   if (!context.mounted) {
     await _deleteDirQuietly(batchDir);
-    return;
+    return false;
   }
 
   final session = _SharePrepareSession(
@@ -575,10 +575,10 @@ Future<void> shareWithoutMetadata(
   final result = await session.prepareWithoutMetadata(files);
   if (result.cancelled || !context.mounted) {
     await _deleteDirQuietly(batchDir);
-    return;
+    return false;
   }
 
-  await _finishPreparedShare(
+  return _finishPreparedShare(
     context,
     batchDir: batchDir,
     preparedPaths: result.preparedPaths,
@@ -869,7 +869,7 @@ class _SharePrepareSession {
   }
 }
 
-Future<void> _finishPreparedShare(
+Future<bool> _finishPreparedShare(
   BuildContext context, {
   required Directory batchDir,
   required List<String> preparedPaths,
@@ -878,13 +878,13 @@ Future<void> _finishPreparedShare(
 }) async {
   if (preparedPaths.isEmpty) {
     await _deleteDirQuietly(batchDir);
-    if (!context.mounted) return;
+    if (!context.mounted) return false;
     await showErrorDialog(
       context,
       pendingTranslation("Couldn't prepare files to share"),
       pendingTranslation("None of the selected files could be prepared."),
     );
-    return;
+    return false;
   }
 
   if (failedCount > 0) {
@@ -895,26 +895,28 @@ Future<void> _finishPreparedShare(
     );
     if (!shouldShare) {
       await _deleteDirQuietly(batchDir);
-      return;
+      return false;
     }
   }
 
   if (!context.mounted) {
     await _deleteDirQuietly(batchDir);
-    return;
+    return false;
   }
   try {
-    await SharePlus.instance.share(
+    final result = await SharePlus.instance.share(
       ShareParams(
         files: preparedPaths.map(XFile.new).toList(),
         sharePositionOrigin: shareOriginRect,
       ),
     );
+    return result.status != ShareResultStatus.dismissed;
   } catch (e, s) {
     _logger.severe("failed to complete prepared share", e, s);
     await _deleteDirQuietly(batchDir);
-    if (!context.mounted) return;
+    if (!context.mounted) return false;
     await showGenericErrorDialog(context: context, error: e);
+    return false;
   }
 }
 

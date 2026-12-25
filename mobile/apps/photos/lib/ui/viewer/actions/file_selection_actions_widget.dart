@@ -627,12 +627,12 @@ class _FileSelectionActionsWidgetState
 
   Future<void> _shareSelectedFiles() async {
     if (!flagService.shareOptions) {
-      shareSelected(
+      final shared = await shareSelected(
         context,
         shareButtonKey,
         widget.selectedFiles.files.toList(),
       );
-      widget.selectedFiles.clearAll();
+      if (shared && mounted) widget.selectedFiles.clearAll();
       return;
     }
     final defaultMode = localSettings.getShareModeDefault();
@@ -640,7 +640,7 @@ class _FileSelectionActionsWidgetState
       await _openShareOptionsForSelectedFiles();
       return;
     }
-    _dispatchSelectedFilesShare(
+    await _dispatchSelectedFilesShare(
       defaultMode,
       shareContext: Navigator.of(context).context,
       originRect: shareButtonRect(context, shareButtonKey),
@@ -662,7 +662,7 @@ class _FileSelectionActionsWidgetState
       if (!mounted || choice is! ShareFileChoice || !shareContext.mounted) {
         return;
       }
-      _dispatchSelectedFilesShare(
+      await _dispatchSelectedFilesShare(
         choice.mode,
         shareContext: shareContext,
         originRect: originRect,
@@ -672,16 +672,18 @@ class _FileSelectionActionsWidgetState
     }
   }
 
-  void _dispatchSelectedFilesShare(
+  Future<void> _dispatchSelectedFilesShare(
     ShareMode mode, {
     required BuildContext shareContext,
     required Rect originRect,
-  }) {
-    final files = widget.selectedFiles.files.toList();
-    widget.selectedFiles.clearAll();
-    unawaited(
-      share(shareContext, files, shareOriginRect: originRect, mode: mode),
+  }) async {
+    final shared = await share(
+      shareContext,
+      widget.selectedFiles.files.toList(),
+      shareOriginRect: originRect,
+      mode: mode,
     );
+    if (shared && mounted) widget.selectedFiles.clearAll();
   }
 
   Future<void> _moveFiles() async {

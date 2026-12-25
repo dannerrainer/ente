@@ -23,7 +23,8 @@ import "package:uuid/uuid.dart";
 
 final _logger = Logger("ShareUtil");
 
-Future<void> share(
+/// Returns false if nothing was shared, e.g. the user closed the share dialog.
+Future<bool> share(
   BuildContext context,
   List<EnteFile> files, {
   GlobalKey? shareButtonKey,
@@ -32,13 +33,12 @@ Future<void> share(
   Future<Uint8List?> Function(BuildContext)? preparePng,
 }) async {
   if (mode == ShareMode.withoutMetadata) {
-    await shareWithoutMetadata(
+    return shareWithoutMetadata(
       context,
       files,
       shareOriginRect:
           shareOriginRect ?? shareButtonRect(context, shareButtonKey),
     );
-    return;
   }
 
   final remoteOnlyFileCount = files
@@ -49,13 +49,13 @@ Future<void> share(
     if (preparePng != null) {
       png = await preparePng(context);
       if (png == null || !context.mounted || !_canShareAttachment(context)) {
-        return;
+        return false;
       }
     }
     // iOS origin files are faster to share but remain cached until restart;
     // the share API has no completion callback for cleanup.
     final prepared = await prepareOriginalFilesForShare(context, files);
-    if (prepared.cancelled || !context.mounted) return;
+    if (prepared.cancelled || !context.mounted) return false;
     if (prepared.paths.isEmpty && png == null) {
       _logger.severe(
         "share aborted: unable to resolve any files "
@@ -72,17 +72,18 @@ Future<void> share(
       final file = await File(path).writeAsBytes(png);
       if (!context.mounted || !_canShareAttachment(context)) {
         file.delete().ignore();
-        return;
+        return false;
       }
       xFiles.add(XFile(path, mimeType: "image/png"));
     }
-    await SharePlus.instance.share(
+    final result = await SharePlus.instance.share(
       ShareParams(
         files: xFiles,
         sharePositionOrigin:
             shareOriginRect ?? shareButtonRect(context, shareButtonKey),
       ),
     );
+    return result.status != ShareResultStatus.dismissed;
   } catch (e, s) {
     _logger.severe(
       "failed to complete system share ${files.length} "
@@ -90,8 +91,9 @@ Future<void> share(
       e,
       s,
     );
-    if (!context.mounted) return;
+    if (!context.mounted) return false;
     await showGenericErrorDialog(context: context, error: e);
+    return false;
   }
 }
 
@@ -251,12 +253,12 @@ Future<List<EnteFile>> convertPicketAssets(
   return localFiles;
 }
 
-void shareSelected(
+Future<bool> shareSelected(
   BuildContext context,
   GlobalKey shareButtonKey,
   List<EnteFile> selectedFiles,
 ) {
-  share(context, selectedFiles.toList(), shareButtonKey: shareButtonKey);
+  return share(context, selectedFiles.toList(), shareButtonKey: shareButtonKey);
 }
 
 Future<void> shareAlbumLink(
