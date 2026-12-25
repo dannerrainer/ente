@@ -18,6 +18,7 @@ import 'package:photos/models/selected_files.dart';
 import "package:photos/service_locator.dart";
 import 'package:photos/services/collections_service.dart';
 import "package:photos/services/filter/db_filters.dart";
+import "package:photos/services/filter/device_path_filter.dart";
 import "package:photos/services/sync/sync_service.dart";
 import "package:photos/ui/components/bottom_action_bar/selection_action_sheet.dart";
 import 'package:photos/ui/viewer/actions/file_selection_overlay_bar.dart';
@@ -35,6 +36,7 @@ class HomeGalleryWidget extends StatefulWidget {
   final GlobalKey<GalleryState>? galleryKey;
   final int? dateToJumpTo;
   final List<SelectionSheetAction> extraSelectionActions;
+  final Set<String> excludedDevicePathIDs;
 
   const HomeGalleryWidget({
     super.key,
@@ -44,6 +46,7 @@ class HomeGalleryWidget extends StatefulWidget {
     this.galleryKey,
     this.dateToJumpTo,
     this.extraSelectionActions = const [],
+    this.excludedDevicePathIDs = const {},
     required this.selectedFiles,
   });
 
@@ -78,6 +81,7 @@ class _HomeGalleryWidgetState extends State<HomeGalleryWidget> {
   Future<List<EnteFile>?> _resolveNewLocalFiles(
     LocalPhotosAddedEvent event,
   ) async {
+    if (widget.excludedDevicePathIDs.isNotEmpty) return null;
     final files = event.updatedFiles;
     final filterOptions = _filterOptions;
     if (files.any(
@@ -178,7 +182,13 @@ class _HomeGalleryWidgetState extends State<HomeGalleryWidget> {
           );
         }
 
-        return result;
+        return FileLoadResult(
+          await withoutFilesInDevicePaths(
+            result.files,
+            widget.excludedDevicePathIDs,
+          ),
+          result.hasMore,
+        );
       },
       reloadEvent: Bus.instance.on<LocalPhotosUpdatedEvent>().where(
         (_) => !largeBackupSession.isStandbyScreenActive,
