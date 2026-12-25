@@ -35,6 +35,7 @@ import "package:photos/ui/tools/editor/image_editor/image_editor_text_bar.dart";
 import "package:photos/ui/tools/editor/image_editor/image_editor_tune_bar.dart";
 import "package:photos/ui/viewer/file/detail_page.dart";
 import "package:photos/utils/dialog_util.dart";
+import "package:photos/utils/edited_copy_folder.dart";
 import "package:photos/utils/image_util.dart";
 import "package:photos/utils/lossless_edits.dart";
 import 'package:pro_image_editor/features/crop_rotate_editor/utils/crop_aspect_ratios.dart';
@@ -154,6 +155,7 @@ class _ImageEditorPageState extends State<ImageEditorPage> {
       final AssetEntity newAsset = await (PhotoManager.editor.saveImage(
         bytes,
         filename: fileName,
+        relativePath: await editedCopyFolder(widget.originalFile),
       ));
       final newFile = fileFromAsset(
         widget.originalFile.deviceFolder ?? '',

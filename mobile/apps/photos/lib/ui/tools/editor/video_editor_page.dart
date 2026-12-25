@@ -36,6 +36,7 @@ import "package:photos/ui/tools/editor/video_rotate_page.dart";
 import 'package:photos/ui/tools/editor/video_speed_page.dart';
 import "package:photos/ui/tools/editor/video_trim_page.dart";
 import "package:photos/ui/viewer/file/detail_page.dart";
+import "package:photos/utils/edited_copy_folder.dart";
 import "package:photos/utils/gallery_save_title.dart";
 
 class VideoEditorPage extends StatefulWidget {
@@ -435,6 +436,7 @@ class _VideoEditorPageState extends State<VideoEditorPage> {
         final AssetEntity newAsset = await (PhotoManager.editor.saveVideo(
           result,
           title: galleryTitle,
+          relativePath: await editedCopyFolder(widget.file),
         ));
 
         final newFile = fileFromAsset(widget.file.deviceFolder ?? '', newAsset);
