@@ -1,8 +1,9 @@
 import "package:photo_manager/photo_manager.dart";
+import "package:photos/settings/dcim_settings.dart";
 import "package:photos/ui/device_picker/device_media_library.dart";
 
 /// Limits the "all photos" album of the picker to the DCIM folder, until
-/// [showAll] is set. The other albums stay complete.
+/// [showAll] is set. Leaves out the albums that are hidden in the app.
 class DcimPickerLibrary extends PhotoManagerDeviceLibrary {
   DcimPickerLibrary({super.requestType});
 
@@ -11,9 +12,13 @@ class DcimPickerLibrary extends PhotoManagerDeviceLibrary {
   @override
   Future<List<AssetPathEntity>> albums() async {
     final albums = await super.albums();
+    final hiddenIDs = dcimSettings.hiddenDeviceFolderIDs();
     return [
       for (final album in albums)
-        if (album.isAll && !showAll) _onlyDcim(album) else album,
+        if (album.isAll)
+          showAll ? album : _onlyDcim(album)
+        else if (!hiddenIDs.contains(album.id))
+          album,
     ];
   }
 

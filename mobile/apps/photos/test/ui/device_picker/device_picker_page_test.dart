@@ -21,6 +21,7 @@ import "package:photos/core/constants.dart";
 import "package:photos/ente_theme_data.dart";
 import "package:photos/module/metadata/local_file.dart";
 import "package:photos/service_locator.dart";
+import "package:photos/settings/dcim_settings.dart";
 import "package:photos/settings/local_settings.dart";
 import "package:photos/src/rust/frb_generated.dart";
 import "package:photos/states/detail_page_state.dart";
@@ -494,6 +495,24 @@ void main() {
     await _settleImages(tester);
     expect(tiles, findsNWidgets(3));
     expect(find.widgetWithText(SelectionPreviewButton, '1'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('the local picker leaves out albums hidden in the app', (
+    tester,
+  ) async {
+    await dcimSettings.setDeviceFolderHidden('camera', hidden: true);
+    addTearDown(
+      () => dcimSettings.setDeviceFolderHidden('camera', hidden: false),
+    );
+    await mount(
+      tester,
+      picker: const ExternalMediaPickerPage(requestedType: MediaType.image),
+    );
+    await tester.tap(find.text('Albums'));
+    await _settleImages(tester);
+    expect(find.text('Camera'), findsNothing);
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pumpAndSettle();
   });
